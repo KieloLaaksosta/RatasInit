@@ -1,14 +1,17 @@
-use bevy::prelude::*;
 use crate::assets::sprites::{SpriteAtlas, SpriteId};
 use crate::input::{Action, ActionState};
 use crate::physics::components::*;
+use bevy::prelude::*;
 
 pub fn spawn_player(mut commands: Commands, atlas: Res<SpriteAtlas>) {
     commands.spawn((
         atlas.get(SpriteId::Player),
         PlayerController::default(),
+        CircCollider { radius: 16.0 },
         NewtonianPhysicsBundle {
-            position: Position { value: Vec2::new(0.0, -300.0) },
+            position: Position {
+                value: Vec2::new(0.0, -300.0),
+            },
             mass: Mass::new(1.0),
             ..default()
         },
@@ -18,7 +21,7 @@ pub fn spawn_player(mut commands: Commands, atlas: Res<SpriteAtlas>) {
             ..default()
         },
         Transform::from_scale(Vec3::splat(4.0)),
-        Tracked
+        Tracked,
     ));
 }
 
@@ -51,13 +54,12 @@ pub fn player_movement_system(
 ) {
     let forward_held = action_state.is_pressed(Action::Forward);
     let backward_held = action_state.is_pressed(Action::Backward);
-    let forward_dir: f32 = (if forward_held { 1.0 } else { 0.0 })
-        + (if backward_held { -1.0 } else { 0.0 });
+    let forward_dir: f32 =
+        (if forward_held { 1.0 } else { 0.0 }) + (if backward_held { -1.0 } else { 0.0 });
 
     let cw_held = action_state.is_pressed(Action::Clockwise);
     let ccw_held = action_state.is_pressed(Action::CounterClockwise);
-    let rot_dir: f32 = (if cw_held { -1.0 } else { 0.0 })
-        + (if ccw_held { 1.0 } else { 0.0 });
+    let rot_dir: f32 = (if cw_held { -1.0 } else { 0.0 }) + (if ccw_held { 1.0 } else { 0.0 });
 
     for (controller, rotation, mut force, mut torque, mut ang_vel) in &mut query {
         if forward_dir != 0.0 {

@@ -1,14 +1,12 @@
-use std::mem::MaybeUninit;
-
 use crate::physics::components::*;
 use crate::physics::systems::get_gravity;
 use bevy::prelude::*;
 
 pub const PREDICTION_STEPS: usize = 256;
-pub const PREDICTION_DT: f32 = 0.05;
-pub const POINT_COUNT: usize = PREDICTION_STEPS;
-
-const _: () = assert!(POINT_COUNT > 0, "POINT_COUNT must be greater than zero");
+const PREDICTION_DT: f32 = 0.05;
+const POINT_COUNT: usize = PREDICTION_STEPS;
+const CAPTURE_RADIUS: f32 = 64.0;
+const CAPTURE_RADIUS_SQ: f32 = CAPTURE_RADIUS * CAPTURE_RADIUS;
 
 #[derive(Resource, Default, Debug)]
 pub struct TrackingData {
@@ -36,11 +34,12 @@ pub struct TrackedNonGravitySoa {
     pub positions: Vec<Vec2>,
     pub velocities: Vec<Vec2>,
     pub grav_accelerations: Vec<Vec2>,
+    pub stuck: Vec<bool>,
 }
 
 impl_soa_common!(
     TrackedNonGravitySoa,
-    [entities, positions, velocities, grav_accelerations]
+    [entities, positions, velocities, grav_accelerations, stuck]
 );
 
 #[derive(Default, Debug)]
@@ -50,11 +49,19 @@ pub struct TrackedGravitySourceSoa {
     pub velocities: Vec<Vec2>,
     pub grav_accelerations: Vec<Vec2>,
     pub mus: Vec<f32>,
+    pub stuck: Vec<bool>,
 }
 
 impl_soa_common!(
     TrackedGravitySourceSoa,
-    [entities, positions, velocities, grav_accelerations, mus]
+    [
+        entities,
+        positions,
+        velocities,
+        grav_accelerations,
+        mus,
+        stuck
+    ]
 );
 
 #[derive(Default, Debug)]
@@ -124,6 +131,7 @@ fn sync_tracking_data(
         data.tracked_non_gravity.positions.push(pos.value);
         data.tracked_non_gravity.velocities.push(vel.value);
         data.tracked_non_gravity.grav_accelerations.push(Vec2::ZERO);
+        data.tracked_non_gravity.stuck.push(false);
         data.predicted_paths
             .push((entity, [Vec2::ZERO; POINT_COUNT]));
     }
@@ -136,6 +144,7 @@ fn sync_tracking_data(
             .grav_accelerations
             .push(Vec2::ZERO);
         data.tracked_gravity_sources.mus.push(source.mu);
+        data.tracked_gravity_sources.stuck.push(false);
         data.predicted_paths
             .push((entity, [Vec2::ZERO; POINT_COUNT]));
     }
@@ -158,73 +167,111 @@ fn sync_tracking_data(
 }
 
 #[inline]
-fn kick_slice(velocities: &mut [Vec2], grav_accelerations: &[Vec2], scaled_dt: f32) {
-    for i in 0..velocities.len() {
-        velocities[i] += grav_accelerations[i] * scaled_dt;
-    }
-}
-
-#[inline]
-fn drift_slice(positions: &mut [Vec2], velocities: &[Vec2], dt: f32) {
+fn update_newtonian_slice(positions: &mut [Vec2], velocities: &mut [Vec2], grav_accelerations: &[Vec2], dt: f32) {
+    
     for i in 0..positions.len() {
+        velocities[i] += grav_accelerations[i] * dt;
         positions[i] += velocities[i] * dt;
     }
 }
 
 #[inline]
-fn kick(data: &mut TrackingData, scaled_dt: f32) {
-    kick_slice(
+fn update_newtonian(data: &mut TrackingData, dt: f32) {
+    update_newtonian_slice(
+        &mut data.tracked_non_gravity.positions,
         &mut data.tracked_non_gravity.velocities,
         &data.tracked_non_gravity.grav_accelerations,
-        scaled_dt,
+        dt,
     );
-    kick_slice(
+    update_newtonian_slice(
+        &mut data.tracked_gravity_sources.positions,
         &mut data.tracked_gravity_sources.velocities,
         &data.tracked_gravity_sources.grav_accelerations,
-        scaled_dt,
+        dt,
     );
-    kick_slice(
+    update_newtonian_slice(
+        &mut data.dynamic_gravity_sources.positions,
         &mut data.dynamic_gravity_sources.velocities,
         &data.dynamic_gravity_sources.grav_accelerations,
-        scaled_dt,
+        dt,
     );
 }
 
+fn is_captured(pos: Vec2, tg_pos: &[Vec2], dg_pos: &[Vec2], sg_pos: &[Vec2]) -> bool {
+    for &src_pos in tg_pos {
+        if pos.distance_squared(src_pos) <= CAPTURE_RADIUS_SQ && src_pos != pos {
+            return true;
+        }
+    }
+
+    for &src_pos in dg_pos {
+        if pos.distance_squared(src_pos) <= CAPTURE_RADIUS_SQ {
+            return true;
+        }
+    }
+
+    for &src_pos in sg_pos {
+        if pos.distance_squared(src_pos) <= CAPTURE_RADIUS_SQ {
+            return true;
+        }
+    }
+
+    false
+}
+
+fn apply_capture(data: &mut TrackingData) {
+    let tg_pos = &data.tracked_gravity_sources.positions;
+    let dg_pos = &data.dynamic_gravity_sources.positions;
+    let sg_pos = &data.static_gravity_sources.positions;
+
+    for i in 0..data.tracked_non_gravity.entities.len() {
+        if data.tracked_non_gravity.stuck[i] {
+            continue;
+        }
+        let pos = data.tracked_non_gravity.positions[i];
+        let is_stuck = is_captured(pos, tg_pos, dg_pos, sg_pos);
+        data.tracked_non_gravity.stuck[i] = is_stuck;
+    }
+
+    for i in 0..data.tracked_gravity_sources.entities.len() {
+        if data.tracked_gravity_sources.stuck[i] {
+            continue;
+        }
+        let pos = data.tracked_gravity_sources.positions[i];
+        let is_stuck = is_captured(pos, tg_pos, dg_pos, sg_pos);
+        data.tracked_gravity_sources.stuck[i] = is_stuck;
+    }
+}
+
 #[inline]
-fn drift(data: &mut TrackingData, dt: f32) {
-    drift_slice(
-        &mut data.tracked_non_gravity.positions,
-        &data.tracked_non_gravity.velocities,
-        dt,
-    );
-    drift_slice(
-        &mut data.tracked_gravity_sources.positions,
-        &data.tracked_gravity_sources.velocities,
-        dt,
-    );
-    drift_slice(
-        &mut data.dynamic_gravity_sources.positions,
-        &data.dynamic_gravity_sources.velocities,
-        dt,
-    );
+fn next_path_point(
+    path: &[Vec2; POINT_COUNT],
+    step_idx: usize,
+    sim_pos: Vec2,
+    is_stuck: bool,
+) -> Vec2 {
+    if is_stuck && step_idx > 0 {
+        path[step_idx - 1]
+    } else {
+        sim_pos
+    }
 }
 
 fn record_step_positions(data: &mut TrackingData, step_idx: usize) {
     let non_grav_count = data.tracked_non_gravity.positions.len();
-    let tracked_grav_count = data.tracked_gravity_sources.positions.len();
 
-    debug_assert_eq!(
-        data.predicted_paths.len(),
-        non_grav_count + tracked_grav_count,
-        "predicted_paths length must match tracked object count"
-    );
-
-    for (i, pos) in data.tracked_non_gravity.positions.iter().enumerate() {
-        data.predicted_paths[i].1[step_idx] = *pos;
+    for i in 0..non_grav_count {
+        let sim_pos = data.tracked_non_gravity.positions[i];
+        let is_stuck = data.tracked_non_gravity.stuck[i];
+        let path = &mut data.predicted_paths[i].1;
+        path[step_idx] = next_path_point(path, step_idx, sim_pos, is_stuck);
     }
 
-    for (i, pos) in data.tracked_gravity_sources.positions.iter().enumerate() {
-        data.predicted_paths[non_grav_count + i].1[step_idx] = *pos;
+    for i in 0..data.tracked_gravity_sources.positions.len() {
+        let sim_pos = data.tracked_gravity_sources.positions[i];
+        let is_stuck = data.tracked_gravity_sources.stuck[i];
+        let path = &mut data.predicted_paths[non_grav_count + i].1;
+        path[step_idx] = next_path_point(path, step_idx, sim_pos, is_stuck);
     }
 }
 
@@ -233,16 +280,14 @@ fn predict_orbits(mut data: ResMut<TrackingData>) {
         return;
     }
 
-    let half_dt = 0.5 * PREDICTION_DT;
     let data = &mut *data;
 
     for step_idx in 0..PREDICTION_STEPS {
         compute_all_grav_accelerations(data);
-        kick(data, half_dt);
-        drift(data, PREDICTION_DT);
+        update_newtonian(data, PREDICTION_DT);
         compute_all_grav_accelerations(data);
-        kick(data, half_dt);
 
+        apply_capture(data);
         record_step_positions(data, step_idx);
     }
 }

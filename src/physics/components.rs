@@ -72,6 +72,11 @@ pub struct GravitySource {
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct Tracked;
 
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct CircCollider {
+    pub radius: f32
+}
+
 impl Mass {
     pub fn new(mass: f32) -> Self {
         let inv_mass = if mass > 0.0 && mass.is_finite() {
