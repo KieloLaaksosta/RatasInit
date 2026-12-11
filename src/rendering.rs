@@ -22,7 +22,7 @@ fn setup_sprite_atlas(
     mut layouts: ResMut<Assets<TextureAtlasLayout>>,
 ) {
     let image: Handle<Image> = asset_server.load(asset_path(ESINEET_PATH));
-    let sheet_size = UVec2::new(256, 256);
+    let sheet_size = UVec2::new(160, 153);
     let atlas = SpriteAtlas::new(image, sheet_size, &mut layouts);
 
     commands.insert_resource(atlas);
