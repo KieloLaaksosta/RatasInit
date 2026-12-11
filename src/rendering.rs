@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use crate::assets::asset_paths::{asset_path, ESINEET_PATH};
 use crate::assets::sprites::{SpriteAtlas, SpriteId};
+use crate::physics::components::*;
 
 pub struct RenderingPlugin;
 
@@ -30,6 +31,12 @@ fn setup_sprite_atlas(
 fn create_test_object(mut commands: Commands, atlas: Res<SpriteAtlas>) {
     commands.spawn((
         atlas.get(SpriteId::Player),
+        NewtonianPhysicsBundle {
+            position: Position { pos: Vec2::new(100.0, 50.0) },
+            velocity: Velocity { vel: Vec2::new(250.0, 120.0) },
+            mass: Mass::new(1.0),
+            ..default()
+        },
         Transform::from_scale(Vec3::splat(4.0)),
     ));
 }

@@ -1,0 +1,68 @@
+use bevy::ecs::bundle::Bundle;
+use bevy::ecs::component::Component;
+use bevy::math::Vec2;
+
+#[derive(Bundle, Default)]
+pub struct NewtonianPhysicsBundle {
+    pub position: Position,
+    pub velocity: Velocity,
+    pub prev_acc: PreviousAcceleration,
+    pub force: Force,
+    pub mass: Mass,
+}
+
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct Position {
+    pub pos: Vec2,
+}
+
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct Velocity {
+    pub vel: Vec2,
+}
+
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct PreviousAcceleration {
+    pub prev_acc: Vec2,
+}
+
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct Force {
+    pub force: Vec2,
+}
+
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct Mass {
+    inv_mass: f32,
+}
+
+impl Mass {
+    pub fn new(mass: f32) -> Self {
+        let inv_mass = if mass > 0.0 && mass.is_finite() {
+            1.0 / mass
+        } else {
+            0.0
+        };
+        Self { inv_mass }
+    }
+
+    pub const fn from_inv_mass(inv_mass: f32) -> Self {
+        Self { inv_mass }
+    }
+
+    pub const fn inv_mass(&self) -> f32 {
+        self.inv_mass
+    }
+
+    pub fn mass(&self) -> f32 {
+        if self.inv_mass == 0.0 {
+            f32::INFINITY
+        } else {
+            1.0 / self.inv_mass
+        }
+    }
+
+    pub const fn is_infinite(&self) -> bool {
+        self.inv_mass == 0.0
+    }
+}
