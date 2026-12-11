@@ -1,7 +1,7 @@
-use bevy::prelude::*;
+use bevy::{math::ops::sqrt, prelude::*};
 use crate::physics::components::*;
 
-const GRAVITY_SCALE: f32 = 10_000.0; 
+const GRAVITY_SCALE: f32 = 1_000_000.0; 
 
 pub struct PhysicsPlugin;
 
@@ -25,6 +25,17 @@ impl Plugin for PhysicsPlugin {
     }
 }
 
+pub fn get_gravity(body_pos: Vec2, source_pos: Vec2, mu: f32) -> Vec2 {
+    let delta = source_pos - body_pos;
+    let dist_sq = delta.length_squared();
+    if dist_sq <= f32::EPSILON {
+        return Vec2::ZERO;
+    }
+
+    let inv_cube = 1.0 / (dist_sq * sqrt(dist_sq)) ;
+    GRAVITY_SCALE * mu * delta * inv_cube
+}
+
 fn apply_gravity(
     sources: Query<(Entity, &Position, &GravitySource)>,
     mut bodies: Query<(Entity, &Position, &Mass, &mut GravitationalAcceleration)>,
@@ -42,15 +53,11 @@ fn apply_gravity(
                 continue;
             }
 
-            let delta = source_pos.value - body_pos.value;
-            let dist_sq = delta.length_squared();
-            if dist_sq <= f32::EPSILON {
-                continue;
-            }
-
-            let inv_dist_cube = 1.0 / dist_sq; // Koska etäisyys planeettan on pieni, suhteelliset etäisyyden muutokset ovat suuria. Lineaarinen painovoima sopii peliin paremmin vaikka se onkin epäfysikaalinen.
-            let accel = GRAVITY_SCALE * source.mu * delta * inv_dist_cube;
-            total_grav_acc += accel;
+            total_grav_acc += get_gravity(
+                body_pos.value,
+                source_pos.value,
+                source.mu
+            );
         }
 
         grav_force.value = total_grav_acc;

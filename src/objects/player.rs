@@ -18,6 +18,7 @@ pub fn spawn_player(mut commands: Commands, atlas: Res<SpriteAtlas>) {
             ..default()
         },
         Transform::from_scale(Vec3::splat(4.0)),
+        Tracked
     ));
 }
 
