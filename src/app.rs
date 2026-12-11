@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::{physics::systems::PhysicsPlugin, rendering::RenderingPlugin};
+use crate::{input::InputActionPlugin, objects::player::player_movement_system, physics::systems::PhysicsPlugin, rendering::RenderingPlugin};
 
 pub fn build() -> App {
     let mut app = App::new();
@@ -8,6 +8,8 @@ pub fn build() -> App {
     app.add_plugins(DefaultPlugins.set(ImagePlugin::default_nearest()));
     app.add_plugins(RenderingPlugin);
     app.add_plugins(PhysicsPlugin);
+    app.add_plugins(InputActionPlugin)
+        .add_systems(Update, player_movement_system);
 
     app
 }

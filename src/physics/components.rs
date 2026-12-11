@@ -21,22 +21,22 @@ pub struct RotationBundle {
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct Position {
-    pub pos: Vec2,
+    pub value: Vec2,
 }
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct Velocity {
-    pub vel: Vec2,
+    pub value: Vec2,
 }
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct PreviousAcceleration {
-    pub prev_acc: Vec2,
+    pub value: Vec2,
 }
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct Force {
-    pub force: Vec2,
+    pub value: Vec2,
 }
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
@@ -46,28 +46,24 @@ pub struct Mass {
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct Rotation {
-    pub rot: f32,
+    pub radian: f32,
 }
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct AngularVelocity {
-    pub vel: f32,
+    pub value: f32,
 }
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct Inertia {
-    pub intertia: f32,
+    pub value: f32,
 }
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct Torque {
-    pub torque: f32,
+    pub value: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
-pub struct GravitySource {
-    pub mu: f32,
-}
 
 impl Mass {
     pub fn new(mass: f32) -> Self {

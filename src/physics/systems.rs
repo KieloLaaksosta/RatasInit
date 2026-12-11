@@ -51,7 +51,7 @@ fn drive_position_to_transform(
     )>,
 ) {
     for (position, mut transform) in &mut query {
-        transform.translation = position.pos.extend(transform.translation.z);
+        transform.translation = position.value.extend(transform.translation.z);
     }
 }
 
@@ -65,14 +65,14 @@ fn update_rotation(
     }
 
     for (mut rotation, mut angular_velocity, mut torque, inertia) in &mut query {
-        if inertia.intertia > 0.0 {
-            let angular_accel = torque.torque / inertia.intertia;
-            angular_velocity.vel += angular_accel * dt;
+        if inertia.value > 0.0 {
+            let angular_accel = torque.value / inertia.value;
+            angular_velocity.value += angular_accel * dt;
         }
 
-        rotation.rot += angular_velocity.vel * dt;
+        rotation.radian += angular_velocity.value * dt;
 
-        torque.torque = 0.0;
+        torque.value = 0.0;
     }
 }
 
@@ -80,6 +80,6 @@ fn drive_rotation_to_transform(
     mut query: Query<(&Rotation, &mut Transform)>,
 ) {
     for (rotation, mut transform) in &mut query {
-        transform.rotation = Quat::from_rotation_z(rotation.rot);
+        transform.rotation = Quat::from_rotation_z(rotation.radian);
     }
 }
