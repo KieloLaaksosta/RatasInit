@@ -6,8 +6,8 @@ use bevy::math::Vec2;
 pub struct NewtonianPhysicsBundle {
     pub position: Position,
     pub velocity: Velocity,
-    pub prev_acc: PreviousAcceleration,
     pub force: Force,
+    pub grav_force: GravitationalAcceleration,
     pub mass: Mass,
 }
 
@@ -30,12 +30,12 @@ pub struct Velocity {
 }
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
-pub struct PreviousAcceleration {
+pub struct Force {
     pub value: Vec2,
 }
 
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
-pub struct Force {
+pub struct GravitationalAcceleration {
     pub value: Vec2,
 }
 
@@ -64,6 +64,10 @@ pub struct Torque {
     pub value: f32,
 }
 
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct GravitySource {
+    pub mu: f32,
+}
 
 impl Mass {
     pub fn new(mass: f32) -> Self {

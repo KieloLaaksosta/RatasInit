@@ -8,7 +8,7 @@ pub fn spawn_player(mut commands: Commands, atlas: Res<SpriteAtlas>) {
         atlas.get(SpriteId::Player),
         PlayerController::default(),
         NewtonianPhysicsBundle {
-            position: Position { value: Vec2::new(100.0, 50.0) },
+            position: Position { value: Vec2::new(0.0, -300.0) },
             mass: Mass::new(1.0),
             ..default()
         },

@@ -1,6 +1,8 @@
 use bevy::prelude::*;
 use crate::physics::components::*;
 
+const GRAVITY_SCALE: f32 = 10_000.0; 
+
 pub struct PhysicsPlugin;
 
 impl Plugin for PhysicsPlugin {
@@ -8,23 +10,59 @@ impl Plugin for PhysicsPlugin {
         app.add_systems(
             FixedUpdate,
             (
-                update_newtonian_objects,
+                apply_gravity,
+                kick,
+                drift,
+                apply_gravity,
+                kick,
+                clear_forces,
                 drive_position_to_transform,
                 update_rotation,
                 drive_rotation_to_transform,
             )
-                .chain(),
+            .chain(),
         );
     }
 }
 
-fn update_newtonian_objects(
+fn apply_gravity(
+    sources: Query<(Entity, &Position, &GravitySource)>,
+    mut bodies: Query<(Entity, &Position, &Mass, &mut GravitationalAcceleration)>,
+) {
+    for (body_entity, body_pos, mass, mut grav_force) in &mut bodies {
+        grav_force.value = Vec2::ZERO;
+
+        if mass.is_infinite() {
+            continue;
+        }
+
+        let mut total_grav_acc = Vec2::ZERO;
+        for (source_entity, source_pos, source) in &sources {
+            if source_entity == body_entity {
+                continue;
+            }
+
+            let delta = source_pos.value - body_pos.value;
+            let dist_sq = delta.length_squared();
+            if dist_sq <= f32::EPSILON {
+                continue;
+            }
+
+            let inv_dist_cube = 1.0 / dist_sq; // Koska etäisyys planeettan on pieni, suhteelliset etäisyyden muutokset ovat suuria. Lineaarinen painovoima sopii peliin paremmin vaikka se onkin epäfysikaalinen.
+            let accel = GRAVITY_SCALE * source.mu * delta * inv_dist_cube;
+            total_grav_acc += accel;
+        }
+
+        grav_force.value = total_grav_acc;
+    }
+}
+
+fn kick(
     time: Res<Time>,
     mut query: Query<(
-        &mut Position,
         &mut Velocity,
-        &mut PreviousAcceleration,
-        &mut Force,
+        &Force,
+        &GravitationalAcceleration,
         &Mass,
     )>,
 ) {
@@ -33,22 +71,37 @@ fn update_newtonian_objects(
         return;
     }
 
-    for (mut position, mut velocity, mut prev_acc, mut force, mass) in &mut query {
-        let acc = force.force * mass.inv_mass();
+    let half_dt = 0.5 * dt;
+    for (mut velocity, force, grav_acc, mass) in &mut query {
+        let acc = (force.value) * mass.inv_mass() + grav_acc.value;
+        velocity.value += acc * half_dt;
+    }
+}
 
-        position.pos += velocity.vel * dt + 0.5 * acc * dt * dt;
-        velocity.vel += 0.5 * (prev_acc.prev_acc + acc) * dt;
+fn drift(
+    time: Res<Time>,
+    mut query: Query<(&mut Position, &Velocity)>,
+) {
+    let dt = time.delta_secs();
+    if dt <= 0.0 {
+        return;
+    }
 
-        prev_acc.prev_acc = acc;
-        force.force = Vec2::ZERO;
+    for (mut position, velocity) in &mut query {
+        position.value += velocity.value * dt;
+    }
+}
+
+fn clear_forces(
+    mut query: Query<&mut Force>,
+) {
+    for mut force in &mut query {
+        force.value = Vec2::ZERO;
     }
 }
 
 fn drive_position_to_transform(
-    mut query: Query<(
-        &Position,
-        &mut Transform,
-    )>,
+    mut query: Query<(&Position, &mut Transform)>,
 ) {
     for (position, mut transform) in &mut query {
         transform.translation = position.value.extend(transform.translation.z);

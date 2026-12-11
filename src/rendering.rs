@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use crate::assets::asset_paths::{asset_path, ESINEET_PATH};
 use crate::assets::sprites::{SpriteAtlas};
+use crate::objects::planets::{spawn_planet};
 use crate::objects::player::{spawn_player};
 
 pub struct RenderingPlugin;
@@ -8,7 +9,8 @@ pub struct RenderingPlugin;
 impl Plugin for RenderingPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, (setup_camera, setup_sprite_atlas))
-            .add_systems(Startup, spawn_player.after(setup_sprite_atlas));
+            .add_systems(Startup, spawn_player.after(setup_sprite_atlas))
+            .add_systems(Startup, spawn_planet.after(setup_sprite_atlas));
     }
 }
 

@@ -1,21 +1,36 @@
 use bevy::prelude::*;
 
-#[derive(Debug, Clone, Copy, Hash, Eq, PartialEq)]
-#[repr(usize)]
-pub enum SpriteId {
-    Player = 0,
+macro_rules! define_sprites {
+    (
+        $(
+            $variant:ident => ($min_x:expr, $min_y:expr, $max_x:expr, $max_y:expr)
+        ),* $(,)?
+    ) => {
+        #[derive(Debug, Clone, Copy, Hash, Eq, PartialEq)]
+        #[repr(usize)]
+        pub enum SpriteId {
+            $($variant),*
+        }
+
+        impl SpriteId {
+            pub const ALL: &'static [SpriteId] = &[
+                $(SpriteId::$variant),*
+            ];
+
+            pub fn rect(self) -> URect {
+                match self {
+                    $(
+                        SpriteId::$variant => URect::new($min_x, $min_y, $max_x, $max_y),
+                    )*
+                }
+            }
+        }
+    };
 }
 
-impl SpriteId {
-    pub const ALL: &'static [SpriteId] = &[
-        SpriteId::Player,
-    ];
-
-    fn rect(self) -> URect {
-        match self {
-            SpriteId::Player => URect::new(25, 40, 33, 48),
-        }
-    }
+define_sprites! {
+    Player => (25, 40, 33, 48),
+    AlienEarth => (116, 65, 148, 97),
 }
 
 #[derive(Resource)]
