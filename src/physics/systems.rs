@@ -10,6 +10,8 @@ impl Plugin for PhysicsPlugin {
             (
                 update_newtonian_objects,
                 drive_position_to_transform,
+                update_rotation,
+                drive_rotation_to_transform,
             )
                 .chain(),
         );
@@ -50,5 +52,34 @@ fn drive_position_to_transform(
 ) {
     for (position, mut transform) in &mut query {
         transform.translation = position.pos.extend(transform.translation.z);
+    }
+}
+
+fn update_rotation(
+    time: Res<Time>,
+    mut query: Query<(&mut Rotation, &mut AngularVelocity, &mut Torque, &Inertia)>,
+) {
+    let dt = time.delta_secs();
+    if dt <= 0.0 {
+        return;
+    }
+
+    for (mut rotation, mut angular_velocity, mut torque, inertia) in &mut query {
+        if inertia.intertia > 0.0 {
+            let angular_accel = torque.torque / inertia.intertia;
+            angular_velocity.vel += angular_accel * dt;
+        }
+
+        rotation.rot += angular_velocity.vel * dt;
+
+        torque.torque = 0.0;
+    }
+}
+
+fn drive_rotation_to_transform(
+    mut query: Query<(&Rotation, &mut Transform)>,
+) {
+    for (rotation, mut transform) in &mut query {
+        transform.rotation = Quat::from_rotation_z(rotation.rot);
     }
 }

@@ -37,6 +37,10 @@ fn create_test_object(mut commands: Commands, atlas: Res<SpriteAtlas>) {
             mass: Mass::new(1.0),
             ..default()
         },
+        RotationBundle {
+            velocity: AngularVelocity { vel: (10.0) },
+            ..default()
+        },
         Transform::from_scale(Vec3::splat(4.0)),
     ));
 }

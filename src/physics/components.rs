@@ -11,6 +11,14 @@ pub struct NewtonianPhysicsBundle {
     pub mass: Mass,
 }
 
+#[derive(Bundle, Default)]
+pub struct RotationBundle {
+    pub position: Rotation,
+    pub velocity: AngularVelocity,
+    pub torque: Torque,
+    pub intertia: Inertia,
+}
+
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct Position {
     pub pos: Vec2,
@@ -34,6 +42,31 @@ pub struct Force {
 #[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
 pub struct Mass {
     inv_mass: f32,
+}
+
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct Rotation {
+    pub rot: f32,
+}
+
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct AngularVelocity {
+    pub vel: f32,
+}
+
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct Inertia {
+    pub intertia: f32,
+}
+
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct Torque {
+    pub torque: f32,
+}
+
+#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+pub struct GravitySource {
+    pub mu: f32,
 }
 
 impl Mass {
