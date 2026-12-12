@@ -1,7 +1,5 @@
 use crate::assets::asset_paths::{ESINEET_PATH, asset_path};
 use crate::assets::sprites::SpriteAtlas;
-use crate::objects::planets::spawn_planet;
-use crate::objects::player::spawn_player;
 use crate::prediction::TrackingData;
 use bevy::prelude::*;
 
@@ -13,9 +11,7 @@ const PREDICTION_DOT_COLOR: Color = Color::srgb(0.1, 0.9, 0.2);
 impl Plugin for RenderingPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, (setup_camera, setup_sprite_atlas))
-            .add_systems(Startup, spawn_player.after(setup_sprite_atlas))
-            .add_systems(Startup, spawn_planet.after(setup_sprite_atlas))
-            .add_systems(Update, draw_predicted_points);
+        .add_systems(Update, draw_predicted_points);
     }
 }
 

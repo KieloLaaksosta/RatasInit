@@ -4,8 +4,9 @@ use crate::{
 };
 use bevy::prelude::*;
 
-pub fn spawn_planet(mut commands: Commands, atlas: Res<SpriteAtlas>) {
+pub fn spawn_planet(map : Entity, commands: &mut Commands, atlas: &Res<SpriteAtlas>) -> Entity {
     commands.spawn((
+        ChildOf(map),
         atlas.get(SpriteId::AlienEarth),
         CircCollider { radius: 64.0 },
         Position {
@@ -13,5 +14,5 @@ pub fn spawn_planet(mut commands: Commands, atlas: Res<SpriteAtlas>) {
         },
         GravitySource { mu: 5.0 },
         Transform::from_scale(Vec3::splat(4.0)),
-    ));
+    )).id()
 }

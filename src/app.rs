@@ -1,6 +1,16 @@
+use crate::{
+    input::InputActionPlugin,
+    maps::{ActiveMap, Map, SetMapMessage, set_map},
+    objects::player::player_movement_system,
+    physics::systems::PhysicsPlugin,
+    prediction::TrackingPlugin,
+    rendering::RenderingPlugin,
+};
 use bevy::prelude::*;
 
-use crate::{input::InputActionPlugin, objects::player::player_movement_system, physics::systems::PhysicsPlugin, prediction::TrackingPlugin, rendering::RenderingPlugin};
+fn spawn_initial_map(mut writer: MessageWriter<SetMapMessage>, active_map: Res<ActiveMap>) {
+    writer.write(SetMapMessage(active_map.current));
+}
 
 pub fn build() -> App {
     let mut app = App::new();
@@ -11,6 +21,15 @@ pub fn build() -> App {
     app.add_plugins(InputActionPlugin)
         .add_systems(Update, player_movement_system);
     app.add_plugins(TrackingPlugin);
+
+    app.insert_resource(ActiveMap {
+        current: Map::TestMap,
+        entity: None,
+    });
+
+    app.add_message::<SetMapMessage>();
+    app.add_systems(Startup, spawn_initial_map);
+    app.add_systems(Update, set_map);
 
     app
 }

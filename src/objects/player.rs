@@ -3,8 +3,9 @@ use crate::input::{Action, ActionState};
 use crate::physics::components::*;
 use bevy::prelude::*;
 
-pub fn spawn_player(mut commands: Commands, atlas: Res<SpriteAtlas>) {
+pub fn spawn_player(map: Entity, commands: &mut Commands, atlas: &Res<SpriteAtlas>) -> Entity {
     commands.spawn((
+        ChildOf(map),
         atlas.get(SpriteId::Player),
         PlayerController::default(),
         CircCollider { radius: 16.0 },
@@ -22,7 +23,7 @@ pub fn spawn_player(mut commands: Commands, atlas: Res<SpriteAtlas>) {
         },
         Transform::from_scale(Vec3::splat(4.0)),
         Tracked,
-    ));
+    )).id()
 }
 
 #[derive(Component, Debug, Clone, Copy)]
