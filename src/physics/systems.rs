@@ -1,7 +1,7 @@
 use crate::physics::{collisions::do_collisions, components::*};
 use bevy::{math::ops::sqrt, prelude::*};
 
-const GRAVITY_SCALE: f32 = 1_000_000.0;
+const GRAVITY_SCALE: f32 = (1 << 22) as f32;
 
 pub struct PhysicsPlugin;
 
