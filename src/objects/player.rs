@@ -1,29 +1,31 @@
-use crate::assets::sprites::{SpriteAtlas, SpriteId};
+use crate::assets::sprites::{EsineetSprite, SheetSprites, SpriteBank};
 use crate::input::{Action, ActionState};
 use crate::physics::components::*;
 use bevy::prelude::*;
 
-pub fn spawn_player(map: Entity, commands: &mut Commands, atlas: &Res<SpriteAtlas>) -> Entity {
-    commands.spawn((
-        ChildOf(map),
-        atlas.get(SpriteId::Player),
-        PlayerController::default(),
-        CircCollider { radius: 16.0 },
-        NewtonianPhysicsBundle {
-            position: Position {
-                value: Vec2::new(0.0, -300.0),
+pub fn spawn_player(map: Entity, commands: &mut Commands, bank: &SpriteBank) -> Entity {
+    commands
+        .spawn((
+            ChildOf(map),
+            EsineetSprite::Player.sprite(bank),
+            PlayerController::default(),
+            CircCollider { radius: 16.0 },
+            NewtonianPhysicsBundle {
+                position: Position {
+                    value: Vec2::new(0.0, -300.0),
+                },
+                mass: Mass::new(1.0),
+                ..default()
             },
-            mass: Mass::new(1.0),
-            ..default()
-        },
-        RotationBundle {
-            velocity: AngularVelocity { value: (10.0) },
-            intertia: Inertia { value: 1.0 },
-            ..default()
-        },
-        Transform::from_scale(Vec3::splat(4.0)),
-        Tracked,
-    )).id()
+            RotationBundle {
+                velocity: AngularVelocity { value: (10.0) },
+                intertia: Inertia { value: 1.0 },
+                ..default()
+            },
+            Transform::from_scale(Vec3::splat(4.0)),
+            Tracked,
+        ))
+        .id()
 }
 
 #[derive(Component, Debug, Clone, Copy)]

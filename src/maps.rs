@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::assets::sprites::SpriteAtlas;
+use crate::assets::sprites::SpriteBank;
 use crate::objects::planets::spawn_planet;
 use crate::objects::player::spawn_player;
 
@@ -22,7 +22,7 @@ pub fn set_map(
     mut messages: MessageReader<SetMapMessage>,
     mut commands: Commands,
     mut active_map: ResMut<ActiveMap>,
-    atlas: Res<SpriteAtlas>,
+    atlas: Res<SpriteBank>,
 ) {
     for message in messages.read() {
         active_map.current = message.0;
