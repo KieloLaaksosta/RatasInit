@@ -4,7 +4,8 @@ use bevy::prelude::*;
 #[repr(usize)]
 pub enum Sheet {
     Esineet,
-    Count
+    PlayerShip,
+    Count,
 }
 
 impl Sheet {

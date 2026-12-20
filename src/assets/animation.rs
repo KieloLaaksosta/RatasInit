@@ -67,7 +67,6 @@ pub struct AnimationState {
 pub struct Animated {
     pub sheet: Sheet,
     pub clip: AnimClip,
-    pub ticks_per_frame: u64,
     pub looping: bool,
     pub frame_offset: usize,
     pub last_tick: u64,
@@ -75,17 +74,10 @@ pub struct Animated {
 }
 
 impl Animated {
-    pub fn at_tick(
-        sheet: Sheet,
-        clip: AnimClip,
-        ticks_per_frame: u64,
-        looping: bool,
-        current_tick: u64,
-    ) -> Self {
+    pub fn at_tick(sheet: Sheet, clip: AnimClip, looping: bool, current_tick: u64) -> Self {
         Self {
             sheet,
             clip,
-            ticks_per_frame: ticks_per_frame.max(1),
             looping,
             frame_offset: 0,
             last_tick: current_tick,
@@ -93,17 +85,30 @@ impl Animated {
         }
     }
 
-    pub fn set_clip(&mut self, clip: AnimClip, current_tick: u64, sprite: &mut Sprite) {
-        if self.clip == clip && !self.finished {
+    pub fn set_clip(
+        &mut self,
+        clip: AnimClip,
+        looping: bool,
+        current_tick: u64,
+        sprite: &mut Sprite,
+        bank: &SpriteBank,
+    ) {
+        if self.clip == clip && self.looping == looping && !self.finished {
             return;
         }
+
         self.clip = clip;
+        self.looping = looping;
         self.frame_offset = 0;
         self.last_tick = current_tick;
         self.finished = false;
-        if let Some(atlas) = &mut sprite.texture_atlas {
-            atlas.index = clip.start;
-        }
+
+        let entry = bank.entry(self.sheet);
+        sprite.image = entry.image.clone();
+        sprite.texture_atlas = Some(TextureAtlas {
+            layout: entry.layout.clone(),
+            index: clip.start,
+        });
     }
 }
 
@@ -151,20 +156,17 @@ pub fn advance_animation(
         }
 
         let elapsed = state.tick.saturating_sub(anim.last_tick);
-        if elapsed < anim.ticks_per_frame {
+        if elapsed == 0 {
             continue;
         }
 
-        let steps = elapsed / anim.ticks_per_frame;
-        anim.last_tick = anim
-            .last_tick
-            .saturating_add(steps.saturating_mul(anim.ticks_per_frame));
+        anim.last_tick = anim.last_tick.saturating_add(elapsed);
 
-        let steps_usize = steps as usize;
+        let elapsed_usize = elapsed as usize;
         if anim.looping {
-            anim.frame_offset = (anim.frame_offset + steps_usize) % anim.clip.len;
+            anim.frame_offset = (anim.frame_offset + elapsed_usize) % anim.clip.len;
         } else {
-            let next = anim.frame_offset.saturating_add(steps_usize);
+            let next = anim.frame_offset.saturating_add(elapsed_usize);
             if next >= anim.clip.len {
                 anim.frame_offset = anim.clip.len - 1;
                 anim.finished = true;

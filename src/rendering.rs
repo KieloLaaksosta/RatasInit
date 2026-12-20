@@ -1,5 +1,4 @@
-use crate::assets::asset_paths::{ESINEET_PATH, asset_path};
-use crate::assets::sprites::SpriteAtlas;
+use crate::loader::load_all;
 use crate::prediction::TrackingData;
 use bevy::prelude::*;
 
@@ -10,25 +9,13 @@ const PREDICTION_DOT_COLOR: Color = Color::srgb(0.1, 0.9, 0.2);
 
 impl Plugin for RenderingPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, (setup_camera, setup_sprite_atlas))
-        .add_systems(Update, draw_predicted_points);
+        app.add_systems(Startup, (setup_camera, load_all))
+            .add_systems(Update, draw_predicted_points);
     }
 }
 
 fn setup_camera(mut commands: Commands) {
     commands.spawn(Camera2d);
-}
-
-fn setup_sprite_atlas(
-    mut commands: Commands,
-    asset_server: Res<AssetServer>,
-    mut layouts: ResMut<Assets<TextureAtlasLayout>>,
-) {
-    let image: Handle<Image> = asset_server.load(asset_path(ESINEET_PATH));
-    let sheet_size = UVec2::new(160, 153);
-    let atlas = SpriteAtlas::new(image, sheet_size, &mut layouts);
-
-    commands.insert_resource(atlas);
 }
 
 fn draw_predicted_points(data: Res<TrackingData>, mut gizmos: Gizmos) {
