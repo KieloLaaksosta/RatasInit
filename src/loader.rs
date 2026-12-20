@@ -14,6 +14,8 @@ impl PlayerSheet {
         rows: 3,
     };
 
+    pub const ANCHOR: Vec2 = Vec2::new(0.0, -3.5 / 23.0);
+
     pub const IDLE: AnimClip = Self::GRID.clip_from_row(0, 0, 1);
     pub const ACCELERATE_START: AnimClip = Self::GRID.clip_from_row(0, 0, 4);
     pub const ACCELERATE: AnimClip = Self::GRID.clip_from_row(1, 0, 4);

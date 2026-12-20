@@ -1,5 +1,6 @@
 use crate::physics::{collisions::do_collisions, components::*};
 use bevy::{math::ops::sqrt, prelude::*};
+use std::f32::consts::FRAC_PI_2;
 
 const GRAVITY_SCALE: f32 = (1 << 22) as f32;
 
@@ -55,6 +56,7 @@ fn apply_gravity(
 
         grav_force.value = total_grav_acc;
     }
+
 }
 
 fn update_newtonian(
@@ -110,6 +112,6 @@ fn update_rotation(
 
 fn drive_rotation_to_transform(mut query: Query<(&Rotation, &mut Transform)>) {
     for (rotation, mut transform) in &mut query {
-        transform.rotation = Quat::from_rotation_z(rotation.radian);
+        transform.rotation = Quat::from_rotation_z(rotation.radian + FRAC_PI_2);
     }
 }

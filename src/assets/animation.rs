@@ -2,7 +2,7 @@ use crate::assets::sprites::{Sheet, SpriteBank};
 use bevy::prelude::*;
 use std::time::Duration;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct SheetGrid {
     pub tile_size: UVec2,
     pub columns: u32,
@@ -33,7 +33,7 @@ impl SheetGrid {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct AnimClip {
     pub start: usize,
     pub len: usize,
@@ -69,18 +69,18 @@ pub struct Animated {
     pub clip: AnimClip,
     pub looping: bool,
     pub frame_offset: usize,
-    pub last_tick: u64,
+    pub last_tick: Option<u64>,
     pub finished: bool,
 }
 
 impl Animated {
-    pub fn at_tick(sheet: Sheet, clip: AnimClip, looping: bool, current_tick: u64) -> Self {
+    pub fn new(sheet: Sheet, clip: AnimClip, looping: bool) -> Self {
         Self {
             sheet,
             clip,
             looping,
             frame_offset: 0,
-            last_tick: current_tick,
+            last_tick: None,
             finished: false,
         }
     }
@@ -89,7 +89,6 @@ impl Animated {
         &mut self,
         clip: AnimClip,
         looping: bool,
-        current_tick: u64,
         sprite: &mut Sprite,
         bank: &SpriteBank,
     ) {
@@ -100,7 +99,7 @@ impl Animated {
         self.clip = clip;
         self.looping = looping;
         self.frame_offset = 0;
-        self.last_tick = current_tick;
+        self.last_tick = None;
         self.finished = false;
 
         let entry = bank.entry(self.sheet);
@@ -155,12 +154,23 @@ pub fn advance_animation(
             continue;
         }
 
-        let elapsed = state.tick.saturating_sub(anim.last_tick);
+        let Some(last_tick) = anim.last_tick else {
+            anim.last_tick = Some(state.tick);
+            let entry = bank.entry(anim.sheet);
+            sprite.image = entry.image.clone();
+            sprite.texture_atlas = Some(TextureAtlas {
+                layout: entry.layout.clone(),
+                index: anim.clip.start,
+            });
+            continue;
+        };
+
+        let elapsed = state.tick.saturating_sub(last_tick);
         if elapsed == 0 {
             continue;
         }
 
-        anim.last_tick = anim.last_tick.saturating_add(elapsed);
+        anim.last_tick = Some(last_tick.saturating_add(elapsed));
 
         let elapsed_usize = elapsed as usize;
         if anim.looping {

@@ -1,15 +1,27 @@
-use crate::assets::animation::{Animated, AnimationState};
-use crate::assets::sprites::{EsineetSprite, SheetSprites, SpriteBank};
+use crate::assets::animation::Animated;
+use crate::assets::sprites::SpriteBank;
 use crate::input::{Action, ActionState};
 use crate::loader::PlayerSheet;
 use crate::physics::components::*;
 use bevy::prelude::*;
+use bevy::sprite::Anchor;
 
 pub fn spawn_player(map: Entity, commands: &mut Commands, bank: &SpriteBank) -> Entity {
+    let entry = bank.entry(PlayerSheet::SHEET);
+
     commands
         .spawn((
             ChildOf(map),
-            EsineetSprite::Player.sprite(bank),
+            Animated::new(PlayerSheet::SHEET, PlayerSheet::IDLE, true),
+            Sprite {
+                image: entry.image.clone(),
+                texture_atlas: Some(TextureAtlas {
+                    layout: entry.layout.clone(),
+                    index: PlayerSheet::IDLE.start,
+                }),
+                ..default()
+            },
+            Anchor::from(PlayerSheet::ANCHOR),
             PlayerController::default(),
             CircCollider { radius: 16.0 },
             NewtonianPhysicsBundle {
@@ -20,7 +32,7 @@ pub fn spawn_player(map: Entity, commands: &mut Commands, bank: &SpriteBank) -> 
                 ..default()
             },
             RotationBundle {
-                velocity: AngularVelocity { value: (10.0) },
+                velocity: AngularVelocity { value: 0.0 },
                 intertia: Inertia { value: 1.0 },
                 ..default()
             },
@@ -30,12 +42,12 @@ pub fn spawn_player(map: Entity, commands: &mut Commands, bank: &SpriteBank) -> 
         .id()
 }
 
-#[derive(Component, Debug, Clone, Copy)]
+#[derive(Component, Clone, Copy)]
 pub struct PlayerController {
     pub thrust_forward: f32,
     pub thrust_backward: f32,
     pub torque: f32,
-    pub was_thrusting: bool,
+    pub was_accelerating: bool,
 }
 
 impl Default for PlayerController {
@@ -44,7 +56,7 @@ impl Default for PlayerController {
             thrust_forward: 400.0,
             thrust_backward: 250.0,
             torque: 10.0,
-            was_thrusting: false,
+            was_accelerating: false,
         }
     }
 }
@@ -56,7 +68,6 @@ struct FrameActions {
 
 pub fn player_movement_system(
     action_state: Res<ActionState>,
-    anim_state: Res<AnimationState>,
     bank: Res<SpriteBank>,
     mut query: Query<(
         &mut PlayerController,
@@ -70,7 +81,7 @@ pub fn player_movement_system(
 ) {
     let actions = read_actions(&action_state);
 
-    for (controller, rotation, mut force, mut torque, mut ang_vel, mut anim, mut sprite) in
+    for (mut controller, rotation, mut force, mut torque, mut ang_vel, mut anim, mut sprite) in
         &mut query
     {
         let accelerating = update_movement(
@@ -83,13 +94,14 @@ pub fn player_movement_system(
         );
 
         update_thruster_animation(
-            controller.was_thrusting,
+            controller.was_accelerating,
             accelerating,
-            anim_state.tick,
             &bank,
             &mut anim,
             &mut sprite,
         );
+
+        controller.was_accelerating = accelerating;
     }
 }
 
@@ -139,22 +151,21 @@ fn update_movement(
 fn update_thruster_animation(
     prev_accelerating: bool,
     accelerating: bool,
-    tick: u64,
     bank: &SpriteBank,
     anim: &mut Animated,
     sprite: &mut Sprite,
 ) {
     if accelerating && !prev_accelerating {
-        anim.set_clip(PlayerSheet::ACCELERATE_START, false, tick, sprite, bank);
+        anim.set_clip(PlayerSheet::ACCELERATE_START, false, sprite, bank);
     } else if !accelerating && prev_accelerating {
-        anim.set_clip(PlayerSheet::ACCELERATE_END, false, tick, sprite, bank);
+        anim.set_clip(PlayerSheet::ACCELERATE_END, false, sprite, bank);
     }
 
     if anim.finished {
         if anim.clip == PlayerSheet::ACCELERATE_START && accelerating {
-            anim.set_clip(PlayerSheet::ACCELERATE, true, tick, sprite, bank);
+            anim.set_clip(PlayerSheet::ACCELERATE, true, sprite, bank);
         } else if anim.clip == PlayerSheet::ACCELERATE_END && !accelerating {
-            anim.set_clip(PlayerSheet::IDLE, true, tick, sprite, bank);
+            anim.set_clip(PlayerSheet::IDLE, true, sprite, bank);
         }
     }
 }

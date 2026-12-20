@@ -4,7 +4,7 @@ use crate::assets::sprites::SpriteBank;
 use crate::objects::planets::spawn_planet;
 use crate::objects::player::spawn_player;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Map {
     TestMap,
 }
@@ -22,7 +22,7 @@ pub fn set_map(
     mut messages: MessageReader<SetMapMessage>,
     mut commands: Commands,
     mut active_map: ResMut<ActiveMap>,
-    atlas: Res<SpriteBank>,
+    bank: Res<SpriteBank>,
 ) {
     for message in messages.read() {
         active_map.current = message.0;
@@ -36,8 +36,8 @@ pub fn set_map(
 
         match message.0 {
             Map::TestMap => {
-                spawn_player(map_entity, &mut commands, &atlas);
-                spawn_planet(map_entity, &mut commands, &atlas);
+                spawn_player(map_entity, &mut commands, &bank);
+                spawn_planet(map_entity, &mut commands, &bank);
             }
         }
     }

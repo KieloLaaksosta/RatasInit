@@ -167,8 +167,12 @@ fn sync_tracking_data(
 }
 
 #[inline]
-fn update_newtonian_slice(positions: &mut [Vec2], velocities: &mut [Vec2], grav_accelerations: &[Vec2], dt: f32) {
-    
+fn update_newtonian_slice(
+    positions: &mut [Vec2],
+    velocities: &mut [Vec2],
+    grav_accelerations: &[Vec2],
+    dt: f32,
+) {
     for i in 0..positions.len() {
         velocities[i] += grav_accelerations[i] * dt;
         positions[i] += velocities[i] * dt;
@@ -290,6 +294,7 @@ fn predict_orbits(mut data: ResMut<TrackingData>) {
         apply_capture(data);
         record_step_positions(data, step_idx);
     }
+
 }
 
 #[inline]

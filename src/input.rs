@@ -1,8 +1,8 @@
-use std::collections::{HashMap, HashSet};
 use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::prelude::*;
+use std::collections::{HashMap, HashSet};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Action {
     Forward,
     Backward,
@@ -10,13 +10,13 @@ pub enum Action {
     CounterClockwise,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AxisDirection {
     Positive,
     Negative,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ScrollDir {
     Up,
     Down,
@@ -24,7 +24,7 @@ pub enum ScrollDir {
     Right,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InputBinding {
     Key(KeyCode),
     MouseButton(MouseButton),
@@ -120,9 +120,7 @@ fn update_action_state(
             InputBinding::Key(key) => keys.pressed(key),
             InputBinding::MouseButton(btn) => mouse_buttons.pressed(btn),
             InputBinding::Scroll(dir) => active_scroll.contains(&dir),
-            InputBinding::GamepadButton(btn) => {
-                gamepads.iter().any(|gp| gp.pressed(btn))
-            }
+            InputBinding::GamepadButton(btn) => gamepads.iter().any(|gp| gp.pressed(btn)),
             InputBinding::GamepadAxisThreshold { axis, dir } => gamepads.iter().any(|gp| {
                 let Some(val) = gp.get(axis) else {
                     return false;

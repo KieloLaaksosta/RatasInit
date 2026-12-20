@@ -16,7 +16,11 @@ fn spawn_initial_map(mut writer: MessageWriter<SetMapMessage>, active_map: Res<A
 pub fn build() -> App {
     let mut app = App::new();
 
-    app.add_plugins(DefaultPlugins.set(ImagePlugin::default_nearest()));
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin { ..default() })
+            .set(ImagePlugin::default_nearest()),
+    );
     app.add_plugins(RenderingPlugin);
     app.add_plugins(SpriteAnimationPlugin);
     app.add_plugins(PhysicsPlugin);

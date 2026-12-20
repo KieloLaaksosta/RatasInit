@@ -19,60 +19,60 @@ pub struct RotationBundle {
     pub intertia: Inertia,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct Position {
     pub value: Vec2,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct Velocity {
     pub value: Vec2,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct Force {
     pub value: Vec2,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct GravitationalAcceleration {
     pub value: Vec2,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct Mass {
     inv_mass: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct Rotation {
     pub radian: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct AngularVelocity {
     pub value: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct Inertia {
     pub value: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct Torque {
     pub value: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct GravitySource {
     pub mu: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct Tracked;
 
-#[derive(Component, Default, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct CircCollider {
     pub radius: f32
 }

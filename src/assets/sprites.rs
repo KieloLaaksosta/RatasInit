@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 #[repr(usize)]
 pub enum Sheet {
     Esineet,
@@ -80,7 +80,7 @@ macro_rules! define_sheet_sprites {
             $variant:ident => ($min_x:expr, $min_y:expr, $max_x:expr, $max_y:expr)
         ),* $(,)?
     ) => {
-        #[derive(Debug, Clone, Copy, Hash, Eq, PartialEq)]
+        #[derive(Clone, Copy, Hash, Eq, PartialEq)]
         #[repr(usize)]
         pub enum $enum_name {
             $($variant),*
@@ -128,6 +128,5 @@ pub fn register_sheet<T: SheetSprites>(
 
 define_sheet_sprites! {
     EsineetSprite => Sheet::Esineet,
-    Player => (25, 40, 33, 48),
     AlienEarth => (116, 65, 148, 97),
 }
