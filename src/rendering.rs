@@ -1,33 +1,41 @@
 use crate::loader::load_all;
-use crate::prediction::TrackingData;
+use bevy::camera::ScalingMode;
+use bevy::camera::visibility::RenderLayers;
+use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::prelude::*;
 
 pub struct RenderingPlugin;
 
-const PREDICTION_DOT_SIZE: f32 = 4.0;
-const PREDICTION_DOT_COLOR: Color = Color::srgb(0.1, 0.9, 0.2);
+pub const VIEWPORT_WIDTH: f32 = 320.0;
+pub const VIEWPORT_HEIGHT: f32 = 180.0;
+
+pub const WORLD_LAYER: RenderLayers = RenderLayers::layer(0);
+
+#[derive(Component)]
+pub struct MainCamera;
 
 impl Plugin for RenderingPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, (setup_camera, load_all))
-            .add_systems(Update, draw_predicted_points);
+        app.add_systems(Startup, (setup_camera, load_all).chain());
     }
 }
 
 fn setup_camera(mut commands: Commands) {
-    commands.spawn(Camera2d);
-}
+    let mut projection = OrthographicProjection::default_2d();
+    projection.scaling_mode = ScalingMode::AutoMin {
+        min_width: VIEWPORT_WIDTH,
+        min_height: VIEWPORT_HEIGHT,
+    };
 
-fn draw_predicted_points(data: Res<TrackingData>, mut gizmos: Gizmos) {
-    let dot_size = Vec2::splat(PREDICTION_DOT_SIZE);
-
-    for (_entity, points) in &data.predicted_paths {
-        for &point in points {
-            gizmos.rect_2d(
-                Isometry2d::from_translation(point),
-                dot_size,
-                PREDICTION_DOT_COLOR,
-            );
-        }
-    }
+    commands.spawn((
+        Camera2d,
+        Tonemapping::AgX,
+        Projection::Orthographic(projection),
+        Camera {
+            clear_color: ClearColorConfig::Custom(Color::BLACK),
+            ..default()
+        },
+        WORLD_LAYER,
+        MainCamera,
+    ));
 }

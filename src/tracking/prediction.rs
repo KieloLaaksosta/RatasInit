@@ -1,114 +1,70 @@
-use crate::physics::components::*;
-use crate::physics::systems::get_gravity;
+use std::collections::{HashMap, HashSet};
+
 use bevy::prelude::*;
 
-pub const PREDICTION_STEPS: usize = 256;
-const PREDICTION_DT: f32 = 0.05;
-const POINT_COUNT: usize = PREDICTION_STEPS;
-const CAPTURE_RADIUS: f32 = 64.0;
-const CAPTURE_RADIUS_SQ: f32 = CAPTURE_RADIUS * CAPTURE_RADIUS;
+use super::tracking::TrackingData;
+use crate::physics::components::*;
+use crate::physics::systems::get_gravity;
+
+pub const PREDICTION_STEPS: usize = 128;
+pub const PREDICTION_STRIDE: usize = 4;
+pub const PREDICTION_SAVED_STEPS: usize = PREDICTION_STEPS.div_ceil(PREDICTION_STRIDE);
+pub const PREDICTION_HISTORY: usize = 4;
+
+pub const PREDICTION_DT: f32 = 0.05;
+pub const CAPTURE_RADIUS: f32 = 16.0;
+pub const CAPTURE_RADIUS_SQ: f32 = CAPTURE_RADIUS * CAPTURE_RADIUS;
+
+#[derive(Clone, Debug)]
+pub struct PathHistory {
+    pub ring: [[Vec2; PREDICTION_SAVED_STEPS]; PREDICTION_HISTORY],
+    pub write_idx: usize,
+    pub count: usize,
+}
+
+impl Default for PathHistory {
+    fn default() -> Self {
+        Self {
+            ring: [[Vec2::ZERO; PREDICTION_SAVED_STEPS]; PREDICTION_HISTORY],
+            write_idx: 0,
+            count: 0,
+        }
+    }
+}
+
+impl PathHistory {
+    pub fn clear(&mut self) {
+        self.write_idx = 0;
+        self.count = 0;
+    }
+
+    pub fn push(&mut self, path: &[Vec2; PREDICTION_SAVED_STEPS]) {
+        self.ring[self.write_idx] = *path;
+        self.write_idx = (self.write_idx + 1) % PREDICTION_HISTORY;
+        self.count = (self.count + 1).min(PREDICTION_HISTORY);
+    }
+
+    pub fn averaged_point(&self, step_idx: usize) -> Vec2 {
+        if self.count == 0 {
+            return Vec2::ZERO;
+        }
+
+        let mut sum = Vec2::ZERO;
+        for h in 0..self.count {
+            sum += self.ring[h][step_idx];
+        }
+        sum / (self.count as f32)
+    }
+}
 
 #[derive(Resource, Default, Debug)]
-pub struct TrackingData {
-    pub tracked_non_gravity: TrackedNonGravitySoa,
-    pub tracked_gravity_sources: TrackedGravitySourceSoa,
-    pub dynamic_gravity_sources: DynamicGravitySourceSoa,
-    pub static_gravity_sources: StaticGravitySourceSoa,
-    pub predicted_paths: Vec<(Entity, [Vec2; POINT_COUNT])>,
+pub struct PredictionHistory {
+    pub by_entity: HashMap<Entity, PathHistory>,
 }
 
-macro_rules! impl_soa_common {
-    ($ty:ty, [$($field:ident),+ $(,)?]) => {
-        impl $ty {
-            #[inline]
-            pub fn clear(&mut self) {
-                $(self.$field.clear();)+
-            }
-        }
-    };
-}
-
-#[derive(Default, Debug)]
-pub struct TrackedNonGravitySoa {
-    pub entities: Vec<Entity>,
-    pub positions: Vec<Vec2>,
-    pub velocities: Vec<Vec2>,
-    pub grav_accelerations: Vec<Vec2>,
-    pub stuck: Vec<bool>,
-}
-
-impl_soa_common!(
-    TrackedNonGravitySoa,
-    [entities, positions, velocities, grav_accelerations, stuck]
-);
-
-#[derive(Default, Debug)]
-pub struct TrackedGravitySourceSoa {
-    pub entities: Vec<Entity>,
-    pub positions: Vec<Vec2>,
-    pub velocities: Vec<Vec2>,
-    pub grav_accelerations: Vec<Vec2>,
-    pub mus: Vec<f32>,
-    pub stuck: Vec<bool>,
-}
-
-impl_soa_common!(
-    TrackedGravitySourceSoa,
-    [
-        entities,
-        positions,
-        velocities,
-        grav_accelerations,
-        mus,
-        stuck
-    ]
-);
-
-#[derive(Default, Debug)]
-pub struct DynamicGravitySourceSoa {
-    pub entities: Vec<Entity>,
-    pub positions: Vec<Vec2>,
-    pub velocities: Vec<Vec2>,
-    pub mus: Vec<f32>,
-    pub grav_accelerations: Vec<Vec2>,
-}
-
-impl_soa_common!(
-    DynamicGravitySourceSoa,
-    [entities, positions, velocities, mus, grav_accelerations]
-);
-
-#[derive(Default, Debug)]
-pub struct StaticGravitySourceSoa {
-    pub entities: Vec<Entity>,
-    pub positions: Vec<Vec2>,
-    pub mus: Vec<f32>,
-}
-
-impl_soa_common!(StaticGravitySourceSoa, [entities, positions, mus]);
-
-impl TrackingData {
-    #[inline]
-    pub fn clear(&mut self) {
-        self.tracked_non_gravity.clear();
-        self.tracked_gravity_sources.clear();
-        self.dynamic_gravity_sources.clear();
-        self.static_gravity_sources.clear();
-        self.predicted_paths.clear();
-    }
-}
-
-pub struct TrackingPlugin;
-
-impl Plugin for TrackingPlugin {
-    fn build(&self, app: &mut App) {
-        app.init_resource::<TrackingData>()
-            .add_systems(Update, (sync_tracking_data, predict_orbits).chain());
-    }
-}
-
-fn sync_tracking_data(
+pub fn sync_tracking_data(
     mut data: ResMut<TrackingData>,
+    mut history: ResMut<PredictionHistory>,
     tracked_non_gravity_q: Query<
         (Entity, &Position, &Velocity),
         (With<Tracked>, Without<GravitySource>),
@@ -133,7 +89,7 @@ fn sync_tracking_data(
         data.tracked_non_gravity.grav_accelerations.push(Vec2::ZERO);
         data.tracked_non_gravity.stuck.push(false);
         data.predicted_paths
-            .push((entity, [Vec2::ZERO; POINT_COUNT]));
+            .push((entity, [Vec2::ZERO; PREDICTION_SAVED_STEPS]));
     }
 
     for (entity, pos, vel, source) in &tracked_gravity_q {
@@ -146,7 +102,7 @@ fn sync_tracking_data(
         data.tracked_gravity_sources.mus.push(source.mu);
         data.tracked_gravity_sources.stuck.push(false);
         data.predicted_paths
-            .push((entity, [Vec2::ZERO; POINT_COUNT]));
+            .push((entity, [Vec2::ZERO; PREDICTION_SAVED_STEPS]));
     }
 
     for (entity, pos, vel, source) in &dynamic_gravity_q {
@@ -163,6 +119,34 @@ fn sync_tracking_data(
         data.static_gravity_sources.entities.push(entity);
         data.static_gravity_sources.positions.push(pos.value);
         data.static_gravity_sources.mus.push(source.mu);
+    }
+
+    let active_entities: HashSet<Entity> = data
+        .predicted_paths
+        .iter()
+        .map(|(entity, _)| *entity)
+        .collect();
+    history
+        .by_entity
+        .retain(|entity, _| active_entities.contains(entity));
+}
+
+pub fn predict_orbits(mut data: ResMut<TrackingData>, mut history: ResMut<PredictionHistory>) {
+    if PREDICTION_STEPS == 0 || PREDICTION_SAVED_STEPS == 0 || PREDICTION_DT <= 0.0 {
+        return;
+    }
+
+    let data = &mut *data;
+
+    for step_idx in 0..PREDICTION_STEPS {
+        compute_all_grav_accelerations(data);
+        update_newtonian(data, PREDICTION_DT);
+        apply_capture(data);
+        record_step_positions(data, step_idx);
+    }
+
+    for (entity, path) in &data.predicted_paths {
+        history.by_entity.entry(*entity).or_default().push(path);
     }
 }
 
@@ -233,8 +217,7 @@ fn apply_capture(data: &mut TrackingData) {
             continue;
         }
         let pos = data.tracked_non_gravity.positions[i];
-        let is_stuck = is_captured(pos, tg_pos, dg_pos, sg_pos);
-        data.tracked_non_gravity.stuck[i] = is_stuck;
+        data.tracked_non_gravity.stuck[i] = is_captured(pos, tg_pos, dg_pos, sg_pos);
     }
 
     for i in 0..data.tracked_gravity_sources.entities.len() {
@@ -242,59 +225,45 @@ fn apply_capture(data: &mut TrackingData) {
             continue;
         }
         let pos = data.tracked_gravity_sources.positions[i];
-        let is_stuck = is_captured(pos, tg_pos, dg_pos, sg_pos);
-        data.tracked_gravity_sources.stuck[i] = is_stuck;
+        data.tracked_gravity_sources.stuck[i] = is_captured(pos, tg_pos, dg_pos, sg_pos);
     }
 }
 
 #[inline]
 fn next_path_point(
-    path: &[Vec2; POINT_COUNT],
-    step_idx: usize,
+    path: &[Vec2; PREDICTION_SAVED_STEPS],
+    saved_idx: usize,
     sim_pos: Vec2,
     is_stuck: bool,
 ) -> Vec2 {
-    if is_stuck && step_idx > 0 {
-        path[step_idx - 1]
+    if is_stuck && saved_idx > 0 {
+        path[saved_idx - 1]
     } else {
         sim_pos
     }
 }
 
 fn record_step_positions(data: &mut TrackingData, step_idx: usize) {
+    if step_idx % PREDICTION_STRIDE != 0 {
+        return;
+    }
+
+    let saved_idx = step_idx / PREDICTION_STRIDE;
     let non_grav_count = data.tracked_non_gravity.positions.len();
 
     for i in 0..non_grav_count {
         let sim_pos = data.tracked_non_gravity.positions[i];
         let is_stuck = data.tracked_non_gravity.stuck[i];
         let path = &mut data.predicted_paths[i].1;
-        path[step_idx] = next_path_point(path, step_idx, sim_pos, is_stuck);
+        path[saved_idx] = next_path_point(path, saved_idx, sim_pos, is_stuck);
     }
 
     for i in 0..data.tracked_gravity_sources.positions.len() {
         let sim_pos = data.tracked_gravity_sources.positions[i];
         let is_stuck = data.tracked_gravity_sources.stuck[i];
         let path = &mut data.predicted_paths[non_grav_count + i].1;
-        path[step_idx] = next_path_point(path, step_idx, sim_pos, is_stuck);
+        path[saved_idx] = next_path_point(path, saved_idx, sim_pos, is_stuck);
     }
-}
-
-fn predict_orbits(mut data: ResMut<TrackingData>) {
-    if PREDICTION_STEPS == 0 || PREDICTION_DT <= 0.0 {
-        return;
-    }
-
-    let data = &mut *data;
-
-    for step_idx in 0..PREDICTION_STEPS {
-        compute_all_grav_accelerations(data);
-        update_newtonian(data, PREDICTION_DT);
-        compute_all_grav_accelerations(data);
-
-        apply_capture(data);
-        record_step_positions(data, step_idx);
-    }
-
 }
 
 #[inline]

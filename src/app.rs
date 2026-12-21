@@ -4,8 +4,8 @@ use crate::{
     maps::{ActiveMap, Map, SetMapMessage, set_map},
     objects::player::player_movement_system,
     physics::systems::PhysicsPlugin,
-    prediction::TrackingPlugin,
     rendering::RenderingPlugin,
+    tracking::tracking::TrackingPlugin,
 };
 use bevy::prelude::*;
 
@@ -18,7 +18,13 @@ pub fn build() -> App {
 
     app.add_plugins(
         DefaultPlugins
-            .set(WindowPlugin { ..default() })
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    resolution: (1280, 720).into(),
+                    ..default()
+                }),
+                ..default()
+            })
             .set(ImagePlugin::default_nearest()),
     );
     app.add_plugins(RenderingPlugin);
