@@ -1,12 +1,12 @@
 mod app;
 mod assets;
-mod rendering;
-mod physics;
 mod input;
-mod objects;
-mod prediction;
-mod maps;
 mod loader;
+mod maps;
+mod objects;
+mod physics;
+mod rendering;
+mod tracking;
 
 fn main() {
     app::build().run();
