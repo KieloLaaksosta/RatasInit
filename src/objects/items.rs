@@ -1,9 +1,6 @@
 use crate::{
     gameplay::despawning::{Despawning, DestroyOnCollision},
-    physics::components::{
-        CircCollider, Force, GravitationalAcceleration, Mass, NewtonianPhysicsBundle, Position,
-        Velocity,
-    },
+    physics::components::*,
 };
 use bevy::prelude::*;
 
@@ -19,6 +16,7 @@ pub fn spawn_shrapnell(
             ChildOf(map),
             DestroyOnCollision,
             Despawning,
+            ParticleLayer,
             Sprite {
                 color: Color::WHITE,
                 custom_size: Some(Vec2::ONE),

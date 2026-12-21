@@ -9,6 +9,7 @@ struct ColliderSnapshot {
     pos: Vec2,
     radius: f32,
     inv_mass: f32,
+    is_particle: bool,
 }
 
 #[derive(Message, Clone, Copy)]
@@ -18,70 +19,98 @@ pub struct CollisionPair {
 }
 
 pub fn do_collisions(
-    query: Query<(
+    objects: Query<Entity, (With<CircCollider>, Without<ParticleLayer>)>,
+    colliders: Query<(
         Entity,
         &mut Position,
         &CircCollider,
         Option<&Mass>,
         Option<&mut Velocity>,
+        Option<&ParticleLayer>,
     )>,
     messages: MessageWriter<CollisionPair>,
 ) {
-    circle_collisions(query, messages);
+    circle_collisions(objects, colliders, messages);
 }
 
-fn find_circle_collisions(colliders: &[ColliderSnapshot]) -> Vec<(Entity, Entity)> {
+fn find_object_collisions(
+    object_indices: &[usize],
+    colliders: &[ColliderSnapshot],
+) -> Vec<(Entity, Entity)> {
     let mut pairs = Vec::new();
-    for i in 0..colliders.len() {
-        for j in (i + 1)..colliders.len() {
-            let a = colliders[i];
-            let b = colliders[j];
 
-            if a.inv_mass == 0.0 && b.inv_mass == 0.0 {
+    for &obj_idx in object_indices {
+        let obj = colliders[obj_idx];
+
+        for (other_idx, other) in colliders.iter().enumerate() {
+            if obj_idx == other_idx {
                 continue;
             }
 
-            let max_dist = a.radius + b.radius;
-            if a.pos.distance_squared(b.pos) <= max_dist * max_dist {
-                pairs.push((a.entity, b.entity));
+            if !other.is_particle && obj_idx > other_idx {
+                continue;
+            }
+
+            if obj.inv_mass == 0.0 && other.inv_mass == 0.0 {
+                continue;
+            }
+
+            let max_dist = obj.radius + other.radius;
+            if obj.pos.distance_squared(other.pos) <= max_dist * max_dist {
+                pairs.push((obj.entity, other.entity));
             }
         }
     }
+
     pairs
 }
 
 fn circle_collisions(
-    mut query: Query<(
+    objects: Query<Entity, (With<CircCollider>, Without<ParticleLayer>)>,
+    mut colliders: Query<(
         Entity,
         &mut Position,
         &CircCollider,
         Option<&Mass>,
         Option<&mut Velocity>,
+        Option<&ParticleLayer>,
     )>,
     mut messages: MessageWriter<CollisionPair>,
 ) {
-    let snapshots: Vec<ColliderSnapshot> = query
+    let snapshots: Vec<ColliderSnapshot> = colliders
         .iter()
-        .map(|(entity, pos, collider, mass, _)| ColliderSnapshot {
-            entity,
-            pos: pos.value,
-            radius: collider.radius,
-            inv_mass: mass.map_or(0.0, |m| m.inv_mass()),
-        })
+        .map(
+            |(entity, pos, collider, mass, _, particle_layer)| ColliderSnapshot {
+                entity,
+                pos: pos.value,
+                radius: collider.radius,
+                inv_mass: mass.map_or(0.0, |m| m.inv_mass()),
+                is_particle: particle_layer.is_some(),
+            },
+        )
         .collect();
 
-    let candidate_pairs = find_circle_collisions(&snapshots);
+    let object_indices: Vec<usize> = objects
+        .iter()
+        .filter_map(|obj_entity| snapshots.iter().position(|s| s.entity == obj_entity))
+        .collect();
+
+    let candidate_pairs = find_object_collisions(&object_indices, &snapshots);
 
     for (entity_a, entity_b) in candidate_pairs {
         let Ok(
             [
-                (_, mut pos_a, col_a, mass_a, mut vel_a),
-                (_, mut pos_b, col_b, mass_b, mut vel_b),
+                (_, mut pos_a, col_a, mass_a, mut vel_a, layer_a),
+                (_, mut pos_b, col_b, mass_b, mut vel_b, layer_b),
             ],
-        ) = query.get_many_mut([entity_a, entity_b])
+        ) = colliders.get_many_mut([entity_a, entity_b])
         else {
             continue;
         };
+
+        if layer_a.is_some() && layer_b.is_some() {
+            continue;
+        }
 
         let inv_m_a = mass_a.map_or(0.0, |m| m.inv_mass());
         let inv_m_b = mass_b.map_or(0.0, |m| m.inv_mass());

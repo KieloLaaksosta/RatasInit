@@ -19,63 +19,66 @@ pub struct RotationBundle {
     pub intertia: Inertia,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct Position {
     pub value: Vec2,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct Velocity {
     pub value: Vec2,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct Force {
     pub value: Vec2,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct GravitationalAcceleration {
     pub value: Vec2,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct Mass {
     inv_mass: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct Rotation {
     pub radian: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct AngularVelocity {
     pub value: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct Inertia {
     pub value: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct Torque {
     pub value: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct GravitySource {
     pub mu: f32,
 }
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct Tracked;
 
-#[derive(Component, Default, Clone, Copy, PartialEq)]
+#[derive(Component, Default, Clone, Copy)]
 pub struct CircCollider {
     pub radius: f32,
 }
+
+#[derive(Component, Clone, Copy)]
+pub struct ParticleLayer;
 
 impl Mass {
     pub fn new(mass: f32) -> Self {
