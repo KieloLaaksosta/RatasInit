@@ -4,6 +4,8 @@ use crate::assets::sprites::SpriteBank;
 use crate::objects::planets::spawn_planet;
 use crate::objects::player::spawn_player;
 
+pub const MAP_RADIUS: f32 = 500.0;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Map {
     TestMap,

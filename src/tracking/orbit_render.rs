@@ -1,11 +1,10 @@
-use super::prediction::PREDICTION_SAVED_STEPS;
-use super::tracking::TrackingData;
+use super::{TrackingData, prediction::PREDICTION_SAVED_STEPS};
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, Mesh2d, PrimitiveTopology, VertexAttributeValues};
 use bevy::prelude::*;
 use bevy::sprite_render::MeshMaterial2d;
 
-#[derive(Resource, Clone, Copy, Debug)]
+#[derive(Resource, Clone, Copy)]
 pub struct OrbitPathRenderConfig {
     pub z: f32,
     pub pixel_size: f32,

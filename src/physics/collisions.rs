@@ -1,16 +1,20 @@
 use super::components::*;
-use bevy::ecs::entity::Entity;
-use bevy::ecs::system::Query;
-use bevy::math::Vec2;
+use bevy::prelude::*;
 
 pub const RETENTION_FACTOR: f32 = 1.0;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 struct ColliderSnapshot {
     entity: Entity,
     pos: Vec2,
     radius: f32,
     inv_mass: f32,
+}
+
+#[derive(Message, Clone, Copy)]
+pub struct CollisionPair {
+    pub a: Entity,
+    pub b: Entity,
 }
 
 pub fn do_collisions(
@@ -21,8 +25,9 @@ pub fn do_collisions(
         Option<&Mass>,
         Option<&mut Velocity>,
     )>,
+    messages: MessageWriter<CollisionPair>,
 ) {
-    circle_collisions(query);
+    circle_collisions(query, messages);
 }
 
 fn find_circle_collisions(colliders: &[ColliderSnapshot]) -> Vec<(Entity, Entity)> {
@@ -53,6 +58,7 @@ fn circle_collisions(
         Option<&Mass>,
         Option<&mut Velocity>,
     )>,
+    mut messages: MessageWriter<CollisionPair>,
 ) {
     let snapshots: Vec<ColliderSnapshot> = query
         .iter()
@@ -68,7 +74,10 @@ fn circle_collisions(
 
     for (entity_a, entity_b) in candidate_pairs {
         let Ok(
-            [(_, mut pos_a, col_a, mass_a, mut vel_a), (_, mut pos_b, col_b, mass_b, mut vel_b)],
+            [
+                (_, mut pos_a, col_a, mass_a, mut vel_a),
+                (_, mut pos_b, col_b, mass_b, mut vel_b),
+            ],
         ) = query.get_many_mut([entity_a, entity_b])
         else {
             continue;
@@ -101,6 +110,11 @@ fn circle_collisions(
         let correction = normal * (penetration / total_inv_mass);
         pos_a.value -= correction * inv_m_a;
         pos_b.value += correction * inv_m_b;
+
+        messages.write(CollisionPair {
+            a: entity_a,
+            b: entity_b,
+        });
 
         if vel_a.is_none() && vel_b.is_none() {
             continue;

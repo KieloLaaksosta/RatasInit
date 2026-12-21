@@ -1,27 +1,8 @@
-use super::{collisions::do_collisions, components::*};
+use super::components::*;
 use bevy::{math::ops::sqrt, prelude::*};
 use std::f32::consts::FRAC_PI_2;
 
 const GRAVITY_SCALE: f32 = (1 << 16) as f32;
-
-pub struct PhysicsPlugin;
-
-impl Plugin for PhysicsPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_systems(
-            FixedUpdate,
-            (
-                apply_gravity,
-                update_newtonian,
-                do_collisions,
-                drive_position_to_transform,
-                update_rotation,
-                drive_rotation_to_transform,
-            )
-                .chain(),
-        );
-    }
-}
 
 pub fn get_gravity(body_pos: Vec2, source_pos: Vec2, mu: f32) -> Vec2 {
     let delta = source_pos - body_pos;
@@ -34,7 +15,7 @@ pub fn get_gravity(body_pos: Vec2, source_pos: Vec2, mu: f32) -> Vec2 {
     GRAVITY_SCALE * mu * delta * inv_cube
 }
 
-fn apply_gravity(
+pub fn apply_gravity(
     sources: Query<(Entity, &Position, &GravitySource)>,
     mut bodies: Query<(Entity, &Position, &Mass, &mut GravitationalAcceleration)>,
 ) {
@@ -58,7 +39,7 @@ fn apply_gravity(
     }
 }
 
-fn update_newtonian(
+pub fn update_newtonian(
     time: Res<Time>,
     mut query: Query<(
         &mut Position,
@@ -82,13 +63,13 @@ fn update_newtonian(
     }
 }
 
-fn drive_position_to_transform(mut query: Query<(&Position, &mut Transform)>) {
+pub fn drive_position_to_transform(mut query: Query<(&Position, &mut Transform)>) {
     for (position, mut transform) in &mut query {
         transform.translation = position.value.extend(transform.translation.z);
     }
 }
 
-fn update_rotation(
+pub fn update_rotation(
     time: Res<Time>,
     mut query: Query<(&mut Rotation, &mut AngularVelocity, &mut Torque, &Inertia)>,
 ) {
@@ -109,7 +90,7 @@ fn update_rotation(
     }
 }
 
-fn drive_rotation_to_transform(mut query: Query<(&Rotation, &mut Transform)>) {
+pub fn drive_rotation_to_transform(mut query: Query<(&Rotation, &mut Transform)>) {
     for (rotation, mut transform) in &mut query {
         transform.rotation = Quat::from_rotation_z(rotation.radian + FRAC_PI_2);
     }

@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use super::tracking::TrackingData;
+use super::TrackingData;
 use crate::physics::components::*;
 use crate::physics::systems::get_gravity;
 

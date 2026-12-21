@@ -74,7 +74,7 @@ pub struct Tracked;
 
 #[derive(Component, Default, Clone, Copy, PartialEq)]
 pub struct CircCollider {
-    pub radius: f32
+    pub radius: f32,
 }
 
 impl Mass {

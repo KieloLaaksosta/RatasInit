@@ -1,11 +1,11 @@
 use crate::{
     assets::animation::SpriteAnimationPlugin,
+    gameplay::GameplayPlugin,
     input::InputActionPlugin,
     maps::{ActiveMap, Map, SetMapMessage, set_map},
-    objects::player::player_movement_system,
-    physics::systems::PhysicsPlugin,
+    physics::PhysicsPlugin,
     rendering::RenderingPlugin,
-    tracking::tracking::TrackingPlugin,
+    tracking::TrackingPlugin,
 };
 use bevy::prelude::*;
 
@@ -30,8 +30,8 @@ pub fn build() -> App {
     app.add_plugins(RenderingPlugin);
     app.add_plugins(SpriteAnimationPlugin);
     app.add_plugins(PhysicsPlugin);
-    app.add_plugins(InputActionPlugin)
-        .add_systems(Update, player_movement_system);
+    app.add_plugins(InputActionPlugin);
+    app.add_plugins(GameplayPlugin);
     app.add_plugins(TrackingPlugin);
 
     app.insert_resource(ActiveMap {

@@ -1,3 +1,4 @@
+use super::weapons::spawn_spewer;
 use crate::assets::animation::Animated;
 use crate::assets::sprites::SpriteBank;
 use crate::input::{Action, ActionState};
@@ -9,7 +10,7 @@ use bevy::sprite::Anchor;
 pub fn spawn_player(map: Entity, commands: &mut Commands, bank: &SpriteBank) -> Entity {
     let entry = bank.entry(PlayerSheet::SHEET);
 
-    commands
+    let id = commands
         .spawn((
             ChildOf(map),
             Animated::new(PlayerSheet::SHEET, PlayerSheet::IDLE, true),
@@ -39,7 +40,11 @@ pub fn spawn_player(map: Entity, commands: &mut Commands, bank: &SpriteBank) -> 
             Transform::default(),
             Tracked,
         ))
-        .id()
+        .id();
+
+    spawn_spewer(id, commands);
+
+    id
 }
 
 #[derive(Component, Clone, Copy)]

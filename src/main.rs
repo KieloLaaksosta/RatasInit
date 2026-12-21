@@ -1,5 +1,6 @@
 mod app;
 mod assets;
+mod gameplay;
 mod input;
 mod loader;
 mod maps;

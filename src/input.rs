@@ -8,6 +8,8 @@ pub enum Action {
     Backward,
     Clockwise,
     CounterClockwise,
+
+    PrimaryFire,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -52,6 +54,10 @@ impl Default for KeyBindings {
                 (
                     Action::CounterClockwise,
                     vec![InputBinding::Key(KeyCode::KeyA)],
+                ),
+                (
+                    Action::PrimaryFire,
+                    vec![InputBinding::Key(KeyCode::ShiftLeft)],
                 ),
             ]),
             stick_threshold: 0.3,
