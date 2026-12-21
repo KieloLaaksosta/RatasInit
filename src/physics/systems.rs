@@ -2,7 +2,7 @@ use super::components::*;
 use bevy::{math::ops::sqrt, prelude::*};
 use std::f32::consts::FRAC_PI_2;
 
-const GRAVITY_SCALE: f32 = (1 << 16) as f32;
+const GRAVITY_SCALE: f32 = (1 << 17) as f32;
 
 pub fn get_gravity(body_pos: Vec2, source_pos: Vec2, mu: f32) -> Vec2 {
     let delta = source_pos - body_pos;

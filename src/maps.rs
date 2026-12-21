@@ -1,9 +1,12 @@
 use bevy::ecs::system::Command;
 use bevy::prelude::*;
 
+mod boundary;
 mod test_map;
 
-pub const MAP_RADIUS: f32 = 500.0;
+pub use boundary::{MapBoundaryOverlay, add_boundary_overlay_plugin};
+
+pub const MAP_RADIUS: f32 = 250.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Map {

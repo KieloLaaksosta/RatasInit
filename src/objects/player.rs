@@ -53,6 +53,7 @@ pub struct PlayerController {
     pub thrust_backward: f32,
     pub torque: f32,
     pub was_accelerating: bool,
+    pub out_of_bounds_time: f32,
 }
 
 impl Default for PlayerController {
@@ -62,6 +63,7 @@ impl Default for PlayerController {
             thrust_backward: 70.0,
             torque: 10.0,
             was_accelerating: false,
+            out_of_bounds_time: 0.0,
         }
     }
 }
@@ -174,3 +176,5 @@ fn update_thruster_animation(
         }
     }
 }
+
+fn update_out_of_bounds() {}

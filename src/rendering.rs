@@ -21,6 +21,7 @@ pub struct MainCamera;
 impl Plugin for RenderingPlugin {
     fn build(&self, app: &mut App) {
         postprocess::add_plugins(app);
+        crate::maps::add_boundary_overlay_plugin(app);
 
         app.add_systems(Startup, (setup_camera, load_all).chain())
             .add_systems(
@@ -46,6 +47,7 @@ fn setup_camera(mut commands: Commands) {
             ..default()
         },
         postprocess::CrtPostProcess::default(),
+        crate::maps::MapBoundaryOverlay::default(),
         WORLD_LAYER,
         MainCamera,
     ));
