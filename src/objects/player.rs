@@ -23,10 +23,10 @@ pub fn spawn_player(map: Entity, commands: &mut Commands, bank: &SpriteBank) -> 
             },
             Anchor::from(PlayerSheet::ANCHOR),
             PlayerController::default(),
-            CircCollider { radius: 16.0 },
+            CircCollider { radius: 4.0 },
             NewtonianPhysicsBundle {
                 position: Position {
-                    value: Vec2::new(0.0, -300.0),
+                    value: Vec2::new(0.0, -75.0),
                 },
                 mass: Mass::new(1.0),
                 ..default()
@@ -36,7 +36,7 @@ pub fn spawn_player(map: Entity, commands: &mut Commands, bank: &SpriteBank) -> 
                 intertia: Inertia { value: 1.0 },
                 ..default()
             },
-            Transform::from_scale(Vec3::splat(4.0)),
+            Transform::default(),
             Tracked,
         ))
         .id()
@@ -53,8 +53,8 @@ pub struct PlayerController {
 impl Default for PlayerController {
     fn default() -> Self {
         Self {
-            thrust_forward: 400.0,
-            thrust_backward: 250.0,
+            thrust_forward: 100.0,
+            thrust_backward: 70.0,
             torque: 10.0,
             was_accelerating: false,
         }

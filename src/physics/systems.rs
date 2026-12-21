@@ -1,8 +1,8 @@
-use crate::physics::{collisions::do_collisions, components::*};
+use super::{collisions::do_collisions, components::*};
 use bevy::{math::ops::sqrt, prelude::*};
 use std::f32::consts::FRAC_PI_2;
 
-const GRAVITY_SCALE: f32 = (1 << 22) as f32;
+const GRAVITY_SCALE: f32 = (1 << 16) as f32;
 
 pub struct PhysicsPlugin;
 
@@ -56,7 +56,6 @@ fn apply_gravity(
 
         grav_force.value = total_grav_acc;
     }
-
 }
 
 fn update_newtonian(
