@@ -16,7 +16,7 @@ pub struct OrbitPathRenderConfig {
 impl Default for OrbitPathRenderConfig {
     fn default() -> Self {
         Self {
-            z: 10.0,
+            z: -10.0,
             pixel_size: 1.0,
             base_color: Color::srgba(0.4, 0.9, 1.0, 1.0),
             fade_tail_fraction: 0.75,
