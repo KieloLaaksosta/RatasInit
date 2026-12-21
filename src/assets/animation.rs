@@ -1,4 +1,4 @@
-use crate::assets::sprites::{Sheet, SpriteBank};
+use super::sprites::{Sheet, SpriteBank};
 use bevy::prelude::*;
 use std::time::Duration;
 

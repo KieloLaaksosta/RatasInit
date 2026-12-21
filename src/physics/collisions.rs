@@ -1,4 +1,4 @@
-use crate::physics::components::*;
+use super::components::*;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::Query;
 use bevy::math::Vec2;
@@ -68,10 +68,7 @@ fn circle_collisions(
 
     for (entity_a, entity_b) in candidate_pairs {
         let Ok(
-            [
-                (_, mut pos_a, col_a, mass_a, mut vel_a),
-                (_, mut pos_b, col_b, mass_b, mut vel_b),
-            ],
+            [(_, mut pos_a, col_a, mass_a, mut vel_a), (_, mut pos_b, col_b, mass_b, mut vel_b)],
         ) = query.get_many_mut([entity_a, entity_b])
         else {
             continue;
