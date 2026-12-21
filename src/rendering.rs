@@ -1,13 +1,16 @@
 use crate::loader::load_all;
+use crate::objects::player::PlayerController;
 use bevy::camera::ScalingMode;
 use bevy::camera::visibility::RenderLayers;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::prelude::*;
+use bevy::transform::TransformSystems;
 
 pub struct RenderingPlugin;
 
 pub const VIEWPORT_WIDTH: f32 = 320.0;
 pub const VIEWPORT_HEIGHT: f32 = 180.0;
+pub const DEFAULT_CAMERA_POS: Vec2 = Vec2::ZERO;
 
 pub const WORLD_LAYER: RenderLayers = RenderLayers::layer(0);
 
@@ -16,7 +19,11 @@ pub struct MainCamera;
 
 impl Plugin for RenderingPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, (setup_camera, load_all).chain());
+        app.add_systems(Startup, (setup_camera, load_all).chain())
+            .add_systems(
+                PostUpdate,
+                camera_follow_player.before(TransformSystems::Propagate),
+            );
     }
 }
 
@@ -38,4 +45,21 @@ fn setup_camera(mut commands: Commands) {
         WORLD_LAYER,
         MainCamera,
     ));
+}
+
+fn camera_follow_player(
+    mut camera_query: Query<&mut Transform, With<MainCamera>>,
+    player_query: Query<&Transform, (With<PlayerController>, Without<MainCamera>)>,
+) {
+    let Ok(mut camera_transform) = camera_query.single_mut() else {
+        return;
+    };
+
+    let target = player_query
+        .single()
+        .map(|t| t.translation.truncate())
+        .unwrap_or(DEFAULT_CAMERA_POS);
+
+    camera_transform.translation.x = target.x;
+    camera_transform.translation.y = target.y;
 }
