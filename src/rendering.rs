@@ -1,9 +1,11 @@
 use crate::loader::load_all;
 use crate::objects::player::PlayerController;
+use crate::postprocess;
 use bevy::camera::ScalingMode;
 use bevy::camera::visibility::RenderLayers;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::prelude::*;
+use bevy::render::RenderApp;
 use bevy::transform::TransformSystems;
 
 pub struct RenderingPlugin;
@@ -19,6 +21,8 @@ pub struct MainCamera;
 
 impl Plugin for RenderingPlugin {
     fn build(&self, app: &mut App) {
+        postprocess::add_plugins(app);
+
         app.add_systems(Startup, (setup_camera, load_all).chain())
             .add_systems(
                 PostUpdate,

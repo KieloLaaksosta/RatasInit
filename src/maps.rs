@@ -1,8 +1,7 @@
+use bevy::ecs::system::Command;
 use bevy::prelude::*;
 
-use crate::assets::sprites::SpriteBank;
-use crate::objects::planets::spawn_planet;
-use crate::objects::player::spawn_player;
+mod test_map;
 
 pub const MAP_RADIUS: f32 = 500.0;
 
@@ -20,27 +19,35 @@ pub struct ActiveMap {
 #[derive(Message)]
 pub struct SetMapMessage(pub Map);
 
-pub fn set_map(
-    mut messages: MessageReader<SetMapMessage>,
-    mut commands: Commands,
-    mut active_map: ResMut<ActiveMap>,
-    bank: Res<SpriteBank>,
-) {
+pub fn set_map(mut messages: MessageReader<SetMapMessage>, mut commands: Commands) {
     for message in messages.read() {
-        active_map.current = message.0;
+        commands.queue(LoadMapCommand(message.0));
+    }
+}
 
-        if let Some(entity) = active_map.entity.take() {
-            commands.entity(entity).despawn();
+struct LoadMapCommand(Map);
+
+impl Command for LoadMapCommand {
+    type Out = ();
+
+    fn apply(self, world: &mut World) {
+        let old_map = {
+            let mut active_map = world.resource_mut::<ActiveMap>();
+            active_map.current = self.0;
+            active_map.entity.take()
+        };
+
+        if let Some(entity) = old_map {
+            world.despawn(entity);
         }
 
-        let map_entity = commands.spawn(Transform::default()).id();
-        active_map.entity = Some(map_entity);
+        let map_entity = world
+            .spawn((Transform::default(), Visibility::Visible))
+            .id();
+        world.resource_mut::<ActiveMap>().entity = Some(map_entity);
 
-        match message.0 {
-            Map::TestMap => {
-                spawn_player(map_entity, &mut commands, &bank);
-                spawn_planet(map_entity, &mut commands, &bank);
-            }
+        match self.0 {
+            Map::TestMap => test_map::build(world, map_entity),
         }
     }
 }

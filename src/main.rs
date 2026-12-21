@@ -6,6 +6,7 @@ mod loader;
 mod maps;
 mod objects;
 mod physics;
+mod postprocess;
 mod rendering;
 mod tracking;
 

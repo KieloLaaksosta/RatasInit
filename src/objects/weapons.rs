@@ -35,7 +35,7 @@ pub fn update_spewer(
     time: Res<Time>,
     actions: Res<ActionState>,
     active_map: ResMut<ActiveMap>,
-    mut spewers: Query<(&mut Spewer)>,
+    mut spewers: Query<&mut Spewer>,
     parents: Query<(&Position, &Rotation, Option<&Velocity>)>,
     mut commands: Commands,
 ) {
@@ -46,7 +46,7 @@ pub fn update_spewer(
     let dt = time.delta_secs();
     let firing = actions.is_pressed(Action::PrimaryFire);
 
-    for (mut spewer) in &mut spewers {
+    for mut spewer in &mut spewers {
         spewer.fire_wait = (spewer.fire_wait - dt).max(0.0);
 
         if !firing || spewer.fire_wait > 0.0 {
