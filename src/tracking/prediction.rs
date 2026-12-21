@@ -44,16 +44,56 @@ impl PathHistory {
         self.count = (self.count + 1).min(PREDICTION_HISTORY);
     }
 
+    #[inline]
+    fn chronological_slot(&self, age_idx: usize) -> usize {
+        let start = (self.write_idx + PREDICTION_HISTORY - self.count) % PREDICTION_HISTORY;
+        (start + age_idx) % PREDICTION_HISTORY
+    }
+
     pub fn averaged_point(&self, step_idx: usize) -> Vec2 {
         if self.count == 0 {
             return Vec2::ZERO;
         }
-
-        let mut sum = Vec2::ZERO;
-        for h in 0..self.count {
-            sum += self.ring[h][step_idx];
+        if self.count == 1 {
+            return self.ring[self.chronological_slot(0)][step_idx];
         }
-        sum / (self.count as f32)
+
+        const CHANGE_SCALE: f32 = 4.0;
+        const CHANGE_GAIN: f32 = 4.0;
+        const RECENCY_BASE: f32 = 1.5;
+
+        let mut latest_delta = 0.0_f32;
+        let mut prev_pt = self.ring[self.chronological_slot(0)][step_idx];
+        for age in 1..self.count {
+            let pt = self.ring[self.chronological_slot(age)][step_idx];
+            latest_delta = pt.distance(prev_pt);
+            prev_pt = pt;
+        }
+
+        let normalized_jump = (latest_delta / CHANGE_SCALE).max(0.0);
+        let motion_boost = CHANGE_GAIN * normalized_jump * normalized_jump;
+
+        let mut weighted_sum = Vec2::ZERO;
+        let mut weight_sum = 0.0_f32;
+
+        for age in 0..self.count {
+            let pt = self.ring[self.chronological_slot(age)][step_idx];
+            let recency = RECENCY_BASE.powi(age as i32);
+            let weight = if age + 1 == self.count {
+                recency * (1.0 + motion_boost)
+            } else {
+                recency
+            };
+
+            weighted_sum += pt * weight;
+            weight_sum += weight;
+        }
+
+        if weight_sum > 0.0 {
+            weighted_sum / weight_sum
+        } else {
+            prev_pt
+        }
     }
 }
 

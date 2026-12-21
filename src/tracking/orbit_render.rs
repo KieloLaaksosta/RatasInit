@@ -1,4 +1,4 @@
-use super::prediction::PREDICTION_SAVED_STEPS;
+use super::prediction::{PREDICTION_SAVED_STEPS, PathHistory, PredictionHistory};
 use super::tracking::TrackingData;
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, Mesh2d, PrimitiveTopology, VertexAttributeValues};
@@ -56,8 +56,23 @@ pub fn setup_orbit_path_mesh(
     ));
 }
 
+fn build_averaged_path(
+    history: Option<&PathHistory>,
+    fallback_path: &[Vec2; PREDICTION_SAVED_STEPS],
+) -> [Vec2; PREDICTION_SAVED_STEPS] {
+    let Some(path_history) = history else {
+        return *fallback_path;
+    };
+    if path_history.count == 0 {
+        return *fallback_path;
+    }
+
+    std::array::from_fn(|i| path_history.averaged_point(i))
+}
+
 pub fn render_orbit_paths(
     data: Res<TrackingData>,
+    history: Res<PredictionHistory>,
     config: Res<OrbitPathRenderConfig>,
     path_mesh: Res<OrbitPathMesh>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -84,8 +99,10 @@ pub fn render_orbit_paths(
 
     let mut vertex_base: u32 = 0;
 
-    for (_entity, path) in &data.predicted_paths {
-        for (i, &pt) in path.iter().enumerate() {
+    for (entity, fallback_path) in &data.predicted_paths {
+        let averaged_path = build_averaged_path(history.by_entity.get(entity), fallback_path);
+
+        for (i, &pt) in averaged_path.iter().enumerate() {
             let t = i as f32 / denom;
             let fade_start = 1.0 - fade_span;
             let alpha = if t <= fade_start {
