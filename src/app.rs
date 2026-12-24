@@ -6,6 +6,7 @@ use crate::{
     physics::PhysicsPlugin,
     rendering::RenderingPlugin,
     states::{GameState, add_sets},
+    text_renderer::TextRenderPluging,
     tracking::TrackingPlugin,
     ui::MenuPlugin,
 };
@@ -31,6 +32,8 @@ pub fn build() -> App {
     app.add_plugins(MenuPlugin);
     app.add_plugins(RenderingPlugin);
     app.add_plugins(SpriteAnimationPlugin);
+    app.add_plugins(TextRenderPluging);
+
     app.add_plugins(PhysicsPlugin);
     app.add_plugins(InputActionPlugin);
     app.add_plugins(GameplayPlugin);

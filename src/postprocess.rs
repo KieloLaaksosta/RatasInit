@@ -14,11 +14,9 @@ pub fn add_plugins(app: &mut App) {
         .add_systems(Update, update_crt_time);
 }
 
-/// Parameters for the CRT shader, attached to the camera that should receive it.
 #[derive(Component, Clone, Copy, Default, ExtractComponent, ShaderType)]
 #[extract_app(RenderApp)]
 pub struct CrtPostProcess {
-    /// Packed as a vec4 to keep the uniform layout aligned on all backends.
     pub time: Vec4,
 }
 

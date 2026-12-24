@@ -11,6 +11,7 @@ mod rendering;
 mod states;
 mod tracking;
 mod ui;
+mod text_renderer;
 
 fn main() {
     app::build().run();
