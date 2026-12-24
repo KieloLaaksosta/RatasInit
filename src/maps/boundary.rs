@@ -21,7 +21,6 @@ pub fn add_boundary_overlay_plugin(app: &mut App) {
 pub struct MapBoundaryOverlay {
     pub map_bounds: Vec4,
     pub view: Vec4,
-    pub time: f32,
 }
 
 impl FullscreenMaterial for MapBoundaryOverlay {
@@ -44,11 +43,9 @@ impl FullscreenMaterial for MapBoundaryOverlay {
 
 fn update_boundary_overlay(
     mut cameras: Query<(&mut MapBoundaryOverlay, &Transform, &Projection), With<MainCamera>>,
-    time: Res<Time>,
 ) {
     for (mut overlay, transform, projection) in &mut cameras {
         overlay.map_bounds = Vec4::new(0.0, 0.0, MAP_RADIUS, 0.0);
-        overlay.time = time.elapsed_secs();
 
         if let Projection::Orthographic(projection) = projection {
             let size = projection.area.size();
