@@ -2,16 +2,14 @@ use crate::{
     assets::animation::SpriteAnimationPlugin,
     gameplay::GameplayPlugin,
     input::InputActionPlugin,
-    maps::{ActiveMap, Map, SetMapMessage, set_map},
+    maps::{ActiveMap, Map, SetMapMessage, set_map, unload_map},
     physics::PhysicsPlugin,
     rendering::RenderingPlugin,
+    states::{GameState, add_sets},
     tracking::TrackingPlugin,
+    ui::MenuPlugin,
 };
 use bevy::prelude::*;
-
-fn spawn_initial_map(mut writer: MessageWriter<SetMapMessage>, active_map: Res<ActiveMap>) {
-    writer.write(SetMapMessage(active_map.current));
-}
 
 pub fn build() -> App {
     let mut app = App::new();
@@ -27,6 +25,10 @@ pub fn build() -> App {
             })
             .set(ImagePlugin::default_nearest()),
     );
+
+    add_sets(&mut app);
+
+    app.add_plugins(MenuPlugin);
     app.add_plugins(RenderingPlugin);
     app.add_plugins(SpriteAnimationPlugin);
     app.add_plugins(PhysicsPlugin);
@@ -40,8 +42,8 @@ pub fn build() -> App {
     });
 
     app.add_message::<SetMapMessage>();
-    app.add_systems(Startup, spawn_initial_map);
     app.add_systems(Update, set_map);
+    app.add_systems(OnExit(GameState::InGame), unload_map);
 
     app
 }

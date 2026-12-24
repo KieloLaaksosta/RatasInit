@@ -10,6 +10,8 @@ pub enum Action {
     CounterClockwise,
 
     PrimaryFire,
+
+    Select,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -59,6 +61,7 @@ impl Default for KeyBindings {
                     Action::PrimaryFire,
                     vec![InputBinding::Key(KeyCode::ShiftLeft)],
                 ),
+                (Action::Select, vec![InputBinding::Key(KeyCode::Enter)]),
             ]),
             stick_threshold: 0.3,
         }

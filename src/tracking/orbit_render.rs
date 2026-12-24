@@ -131,3 +131,35 @@ pub fn render_orbit_paths(
     );
     mesh.insert_indices(Indices::U32(indices));
 }
+
+pub fn hide_orbit_paths(
+    mut query: Query<&mut Visibility, With<OrbitPathMeshEntity>>,
+    path_mesh: Res<OrbitPathMesh>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    for mut visibility in &mut query {
+        *visibility = Visibility::Hidden;
+    }
+    clear_orbit_path_mesh(&path_mesh, &mut meshes);
+}
+
+fn clear_orbit_path_mesh(path_mesh: &OrbitPathMesh, meshes: &mut Assets<Mesh>) {
+    let Some(mut mesh) = meshes.get_mut(&path_mesh.0) else {
+        return;
+    };
+    mesh.insert_attribute(
+        Mesh::ATTRIBUTE_POSITION,
+        VertexAttributeValues::Float32x3(Vec::new()),
+    );
+    mesh.insert_attribute(
+        Mesh::ATTRIBUTE_COLOR,
+        VertexAttributeValues::Float32x4(Vec::new()),
+    );
+    mesh.insert_indices(Indices::U32(Vec::new()));
+}
+
+pub fn show_orbit_paths(mut query: Query<&mut Visibility, With<OrbitPathMeshEntity>>) {
+    for mut visibility in &mut query {
+        *visibility = Visibility::Inherited;
+    }
+}

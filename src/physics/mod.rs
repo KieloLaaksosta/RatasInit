@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use crate::states::GameplayFixedSet;
 
 pub mod collisions;
 pub mod components;
@@ -24,7 +25,8 @@ impl Plugin for PhysicsPlugin {
                 update_rotation,
                 drive_rotation_to_transform,
             )
-                .chain(),
+                .chain()
+                .in_set(GameplayFixedSet),
         );
     }
 }

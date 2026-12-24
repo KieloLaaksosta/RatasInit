@@ -28,29 +28,47 @@ pub fn set_map(mut messages: MessageReader<SetMapMessage>, mut commands: Command
     }
 }
 
+pub fn unload_map(mut commands: Commands) {
+    commands.queue(UnloadMapCommand);
+}
+
+struct UnloadMapCommand;
+
+impl Command for UnloadMapCommand {
+    type Out = ();
+
+    fn apply(self, world: &mut World) {
+        despawn_active_map(world);
+    }
+}
+
 struct LoadMapCommand(Map);
 
 impl Command for LoadMapCommand {
     type Out = ();
 
     fn apply(self, world: &mut World) {
-        let old_map = {
-            let mut active_map = world.resource_mut::<ActiveMap>();
-            active_map.current = self.0;
-            active_map.entity.take()
-        };
-
-        if let Some(entity) = old_map {
-            world.despawn(entity);
-        }
+        despawn_active_map(world);
 
         let map_entity = world
             .spawn((Transform::default(), Visibility::Visible))
             .id();
-        world.resource_mut::<ActiveMap>().entity = Some(map_entity);
+
+        let mut active_map = world.resource_mut::<ActiveMap>();
+        active_map.current = self.0;
+        active_map.entity = Some(map_entity);
 
         match self.0 {
             Map::TestMap => test_map::build(world, map_entity),
+        }
+    }
+}
+
+fn despawn_active_map(world: &mut World) {
+    let old_entity = world.resource_mut::<ActiveMap>().entity.take();
+    if let Some(entity) = old_entity {
+        if let Ok(entity_mut) = world.get_entity_mut(entity) {
+            entity_mut.despawn();
         }
     }
 }

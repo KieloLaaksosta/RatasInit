@@ -1,10 +1,14 @@
 pub mod orbit_render;
 mod prediction;
 
+use crate::states::{GameState, GameplayUpdateSet};
 use bevy::prelude::*;
 
 use self::{
-    orbit_render::{OrbitPathRenderConfig, render_orbit_paths, setup_orbit_path_mesh},
+    orbit_render::{
+        OrbitPathRenderConfig, hide_orbit_paths, render_orbit_paths, setup_orbit_path_mesh,
+        show_orbit_paths,
+    },
     prediction::{PREDICTION_SAVED_STEPS, predict_orbits, sync_tracking_data},
 };
 
@@ -14,10 +18,14 @@ impl Plugin for TrackingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<TrackingData>()
             .init_resource::<OrbitPathRenderConfig>()
+            .add_systems(OnExit(GameState::InGame), hide_orbit_paths)
+            .add_systems(OnEnter(GameState::InGame), show_orbit_paths)
             .add_systems(Startup, setup_orbit_path_mesh)
             .add_systems(
                 Update,
-                (sync_tracking_data, predict_orbits, render_orbit_paths).chain(),
+                (sync_tracking_data, predict_orbits, render_orbit_paths)
+                    .chain()
+                    .in_set(GameplayUpdateSet),
             );
     }
 }

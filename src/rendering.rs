@@ -1,6 +1,7 @@
 use crate::loader::load_all;
 use crate::objects::player::PlayerController;
 use crate::postprocess;
+use crate::states::GameState;
 use bevy::camera::ScalingMode;
 use bevy::camera::visibility::RenderLayers;
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -24,9 +25,12 @@ impl Plugin for RenderingPlugin {
         crate::maps::add_boundary_overlay_plugin(app);
 
         app.add_systems(Startup, (setup_camera, load_all).chain())
+            .add_systems(OnEnter(GameState::Menu), reset_camera_for_menu)
             .add_systems(
                 PostUpdate,
-                camera_follow_player.before(TransformSystems::Propagate),
+                camera_follow_player
+                    .before(TransformSystems::Propagate)
+                    .run_if(in_state(GameState::InGame)),
             );
     }
 }
@@ -68,4 +72,9 @@ fn camera_follow_player(
 
     camera_transform.translation.x = target.x;
     camera_transform.translation.y = target.y;
+}
+
+fn reset_camera_for_menu(mut camera: Single<&mut Transform, With<MainCamera>>) {
+    camera.translation.x = 0.0;
+    camera.translation.y = 0.0;
 }
