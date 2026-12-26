@@ -20,6 +20,7 @@ pub enum TextHorizontalAlign {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TextBufferSettings {
     pub scale_doubles: u8,
+    pub monospace: bool,
     pub vertical_align: TextVerticalAlign,
     pub horizontal_align: TextHorizontalAlign,
     pub max_line_width: Option<u32>,
@@ -151,7 +152,11 @@ impl TextBuffer {
             }
 
             if let Some(&(atlas_index, width)) = atlas.map.get(&ch) {
-                let glyph_w = width * scale;
+                let glyph_w = if self.settings.monospace {
+                    5 * scale
+                } else {
+                    width * scale
+                };
                 if cursor_x > 0
                     && self
                         .settings
@@ -164,7 +169,7 @@ impl TextBuffer {
                 }
                 self.glyphs.push(TextGlyph {
                     atlas_index,
-                    width,
+                    width: if self.settings.monospace { 5 } else { width },
                     location: UVec2::new(cursor_x, line_index * line_stride),
                     effects: effects.clone(),
                     index,
