@@ -1,5 +1,5 @@
-use bevy::prelude::*;
 use crate::states::GameplayFixedSet;
+use bevy::prelude::*;
 
 pub mod collisions;
 pub mod components;

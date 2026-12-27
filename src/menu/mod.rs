@@ -6,6 +6,8 @@ use crate::states::GameState;
 mod mainmenu;
 mod text_input;
 
+pub(crate) use text_input::TextInput;
+
 #[derive(SubStates, Debug, Clone, Copy, Eq, PartialEq, Hash, Default)]
 #[source(GameState = GameState::Menu)]
 pub enum MenuState {

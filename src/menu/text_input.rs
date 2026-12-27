@@ -4,7 +4,7 @@ use bevy::input::{
 };
 use bevy::prelude::*;
 
-use crate::text_renderer::{TextBuffer, TextBufferSettings, spawn_text};
+use crate::text_renderer::{TextBuffer, TextSettings, spawn_text};
 
 #[derive(Component)]
 pub struct TextInput {
@@ -30,12 +30,16 @@ impl TextInput {
         out.extend(std::iter::repeat_n('_', self.max_chars.saturating_sub(len)));
         out
     }
+
+    pub fn accepts_char(ch: char) -> bool {
+        ch.is_alphanumeric() || matches!(ch, 'ä' | 'ö' | 'Ä' | 'Ö' | '-')
+    }
 }
 
-pub fn  spawn_text_input(
+pub fn spawn_text_input(
     parent: Entity,
     commands: &mut Commands,
-    settings: TextBufferSettings,
+    settings: TextSettings,
     max_chars: usize,
 ) -> Entity {
     let display = spawn_text(parent, commands, "_".repeat(max_chars), settings);
@@ -79,7 +83,7 @@ pub fn update_text_fields(
             if current_len >= input.max_chars {
                 break;
             }
-            if ch.is_alphanumeric() || matches!(ch, 'ä' | 'ö' | 'Ä' | 'Ö' | '-') {
+            if TextInput::accepts_char(ch) {
                 let upper: String = ch.to_uppercase().collect();
                 input.value.push_str(&upper);
                 changed = true;

@@ -2,6 +2,8 @@ use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::prelude::*;
 use std::collections::{HashMap, HashSet};
 
+use crate::menu::TextInput;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Action {
     Forward,
@@ -12,6 +14,10 @@ pub enum Action {
     PrimaryFire,
 
     Select,
+    MenuUp,
+    MenuDown,
+    MenuLeft,
+    MenuRight,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -68,6 +74,34 @@ impl Default for KeyBindings {
                     vec![InputBinding::Key(KeyCode::ShiftLeft)],
                 ),
                 (Action::Select, vec![InputBinding::Key(KeyCode::Enter)]),
+                (
+                    Action::MenuUp,
+                    vec![
+                        InputBinding::Key(KeyCode::ArrowUp),
+                        InputBinding::Key(KeyCode::KeyW),
+                    ],
+                ),
+                (
+                    Action::MenuDown,
+                    vec![
+                        InputBinding::Key(KeyCode::ArrowDown),
+                        InputBinding::Key(KeyCode::KeyS),
+                    ],
+                ),
+                (
+                    Action::MenuLeft,
+                    vec![
+                        InputBinding::Key(KeyCode::ArrowLeft),
+                        InputBinding::Key(KeyCode::KeyA),
+                    ],
+                ),
+                (
+                    Action::MenuRight,
+                    vec![
+                        InputBinding::Key(KeyCode::ArrowRight),
+                        InputBinding::Key(KeyCode::KeyD),
+                    ],
+                ),
             ]),
             stick_threshold: 0.3,
         }
@@ -113,7 +147,9 @@ fn update_action_state(
     mouse_buttons: Res<ButtonInput<MouseButton>>,
     mut scroll_events: MessageReader<MouseWheel>,
     gamepads: Query<&Gamepad>,
+    text_inputs: Query<&TextInput>,
 ) {
+    let text_input_focused = text_inputs.iter().any(|input| input.focused);
     let mut active_scroll = HashSet::new();
     for event in scroll_events.read() {
         let _unit: MouseScrollUnit = event.unit;
@@ -133,7 +169,10 @@ fn update_action_state(
 
     for (&action, action_bindings) in &bindings.map {
         let is_active = action_bindings.iter().any(|binding| match *binding {
-            InputBinding::Key(key) => keys.pressed(key),
+            InputBinding::Key(key) => {
+                (!(text_input_focused && is_menu_action(action) && is_text_entry_key(key)))
+                    && keys.pressed(key)
+            }
             InputBinding::MouseButton(btn) => mouse_buttons.pressed(btn),
             InputBinding::Scroll(dir) => active_scroll.contains(&dir),
             InputBinding::GamepadButton(btn) => gamepads.iter().any(|gp| gp.pressed(btn)),
@@ -156,4 +195,57 @@ fn update_action_state(
     state.just_pressed = next_pressed.difference(&state.pressed).copied().collect();
     state.just_released = state.pressed.difference(&next_pressed).copied().collect();
     state.pressed = next_pressed;
+
+}
+
+fn is_menu_action(action: Action) -> bool {
+    matches!(
+        action,
+        Action::MenuUp | Action::MenuDown | Action::MenuLeft | Action::MenuRight
+    )
+}
+
+fn is_text_entry_key(key: KeyCode) -> bool {
+    matches!(
+        key,
+        KeyCode::KeyA
+            | KeyCode::KeyB
+            | KeyCode::KeyC
+            | KeyCode::KeyD
+            | KeyCode::KeyE
+            | KeyCode::KeyF
+            | KeyCode::KeyG
+            | KeyCode::KeyH
+            | KeyCode::KeyI
+            | KeyCode::KeyJ
+            | KeyCode::KeyK
+            | KeyCode::KeyL
+            | KeyCode::KeyM
+            | KeyCode::KeyN
+            | KeyCode::KeyO
+            | KeyCode::KeyP
+            | KeyCode::KeyQ
+            | KeyCode::KeyR
+            | KeyCode::KeyS
+            | KeyCode::KeyT
+            | KeyCode::KeyU
+            | KeyCode::KeyV
+            | KeyCode::KeyW
+            | KeyCode::KeyX
+            | KeyCode::KeyY
+            | KeyCode::KeyZ
+            | KeyCode::Digit0
+            | KeyCode::Digit1
+            | KeyCode::Digit2
+            | KeyCode::Digit3
+            | KeyCode::Digit4
+            | KeyCode::Digit5
+            | KeyCode::Digit6
+            | KeyCode::Digit7
+            | KeyCode::Digit8
+            | KeyCode::Digit9
+            | KeyCode::Minus
+            | KeyCode::Semicolon
+            | KeyCode::Quote
+    )
 }

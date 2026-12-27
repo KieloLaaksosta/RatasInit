@@ -15,18 +15,20 @@ pub enum TextHorizontalAlign {
     #[default]
     Left,
     Centre,
+    Right,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TextBufferSettings {
+pub struct TextSettings {
     pub scale_doubles: u8,
     pub monospace: bool,
+    pub default_color: Option<[u8; 4]>,
     pub vertical_align: TextVerticalAlign,
     pub horizontal_align: TextHorizontalAlign,
     pub max_line_width: Option<u32>,
 }
 
-impl TextBufferSettings {
+impl TextSettings {
     pub fn centered(scale_doubles: u8) -> Self {
         Self {
             scale_doubles,
@@ -56,7 +58,7 @@ pub struct TextGlyph {
 pub struct TextBuffer {
     pub raw: String,
     pub glyphs: Vec<TextGlyph>,
-    pub settings: TextBufferSettings,
+    pub settings: TextSettings,
     pub bounds: UVec2,
     pub dirty: bool,
 }
@@ -66,7 +68,7 @@ impl TextBuffer {
         Self {
             raw: raw.into(),
             glyphs: Vec::new(),
-            settings: TextBufferSettings::default(),
+            settings: TextSettings::default(),
             bounds: UVec2::ZERO,
             dirty: true,
         }
@@ -83,7 +85,9 @@ impl TextBuffer {
         let scale = 1u32 << self.settings.scale_doubles;
         let line_stride = (CELL_H + 1) * scale;
 
-        let mut effects = TextEffects::default();
+        let mut effects = TextEffects {
+            color: self.settings.default_color,
+        };
         let mut chars = self.raw.char_indices().peekable();
         let mut cursor_x = 0u32;
         let mut line_index = 0u32;
@@ -160,7 +164,7 @@ impl TextBuffer {
 
         max_width = max_width.max(cursor_x);
         let lines = line_index + 1;
-        if self.settings.horizontal_align == TextHorizontalAlign::Centre {
+        if self.settings.horizontal_align != TextHorizontalAlign::Left {
             let mut line_widths = vec![0; lines as usize];
             for glyph in &self.glyphs {
                 let line = (glyph.location.y / line_stride) as usize;
@@ -168,7 +172,13 @@ impl TextBuffer {
             }
             for glyph in &mut self.glyphs {
                 let line = (glyph.location.y / line_stride) as usize;
-                glyph.location.x += (max_width - line_widths[line]) / 2;
+                let offset = max_width - line_widths[line];
+                glyph.location.x += if self.settings.horizontal_align == TextHorizontalAlign::Centre
+                {
+                    offset / 2
+                } else {
+                    offset
+                };
             }
         }
         self.bounds = UVec2::new(max_width, lines * line_stride);
@@ -248,6 +258,7 @@ impl GlyphAtlas {
                 ('¤', 5),
                 ('*', 5),
                 ('=', 3),
+                ('.', 1),
             ],
         ];
 
@@ -412,7 +423,7 @@ pub fn spawn_text(
     parent: Entity,
     commands: &mut Commands,
     content: impl Into<String>,
-    settings: TextBufferSettings,
+    settings: TextSettings,
 ) -> Entity {
     let mut buffer = TextBuffer::new(content);
     buffer.settings = settings;
