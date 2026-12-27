@@ -16,7 +16,9 @@ pub enum Action {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AxisDirection {
+    #[allow(dead_code)]
     Positive,
+    #[allow(dead_code)]
     Negative,
 }
 
@@ -31,9 +33,13 @@ pub enum ScrollDir {
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InputBinding {
     Key(KeyCode),
+    #[allow(dead_code)]
     MouseButton(MouseButton),
+    #[allow(dead_code)]
     Scroll(ScrollDir),
+    #[allow(dead_code)]
     GamepadButton(GamepadButton),
+    #[allow(dead_code)]
     GamepadAxisThreshold {
         axis: GamepadAxis,
         dir: AxisDirection,
@@ -84,6 +90,7 @@ impl ActionState {
         self.just_pressed.contains(&action)
     }
 
+    #[allow(dead_code)]
     pub fn is_just_released(&self, action: Action) -> bool {
         self.just_released.contains(&action)
     }

@@ -10,7 +10,7 @@ mod postprocess;
 mod rendering;
 mod states;
 mod tracking;
-mod ui;
+mod menu;
 mod text_renderer;
 
 fn main() {

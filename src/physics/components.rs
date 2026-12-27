@@ -90,6 +90,7 @@ impl Mass {
         Self { inv_mass }
     }
 
+    #[allow(dead_code)]
     pub const fn from_inv_mass(inv_mass: f32) -> Self {
         Self { inv_mass }
     }
@@ -98,6 +99,7 @@ impl Mass {
         self.inv_mass
     }
 
+    #[allow(dead_code)]
     pub fn mass(&self) -> f32 {
         if self.inv_mass == 0.0 {
             f32::INFINITY

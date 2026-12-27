@@ -1,31 +1,29 @@
+use crate::states::GameState;
 use bevy::ecs::system::Command;
 use bevy::prelude::*;
 
 mod boundary;
 mod test_map;
 
-pub use boundary::{MapBoundaryOverlay, add_boundary_overlay_plugin};
+pub use boundary::{MapBoundaryOverlay, add_boundary_overlay};
 
 pub const MAP_RADIUS: f32 = 250.0;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Map {
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, SubStates)]
+#[source(GameState = GameState::InGame)]
+pub enum MapState {
+    #[default]
     TestMap,
 }
 
 #[derive(Resource)]
 pub struct ActiveMap {
-    pub current: Map,
+    pub current: MapState,
     pub entity: Option<Entity>,
 }
 
-#[derive(Message)]
-pub struct SetMapMessage(pub Map);
-
-pub fn set_map(mut messages: MessageReader<SetMapMessage>, mut commands: Commands) {
-    for message in messages.read() {
-        commands.queue(LoadMapCommand(message.0));
-    }
+pub fn load_map(map_state: Res<State<MapState>>, mut commands: Commands) {
+    commands.queue(LoadMapCommand(*map_state.get()));
 }
 
 pub fn unload_map(mut commands: Commands) {
@@ -42,7 +40,7 @@ impl Command for UnloadMapCommand {
     }
 }
 
-struct LoadMapCommand(Map);
+struct LoadMapCommand(MapState);
 
 impl Command for LoadMapCommand {
     type Out = ();
@@ -59,7 +57,7 @@ impl Command for LoadMapCommand {
         active_map.entity = Some(map_entity);
 
         match self.0 {
-            Map::TestMap => test_map::build(world, map_entity),
+            MapState::TestMap => test_map::build(world, map_entity),
         }
     }
 }

@@ -40,6 +40,7 @@ pub struct AnimClip {
 }
 
 impl AnimClip {
+    #[allow(dead_code)]
     pub const fn new(start: usize, len: usize) -> Self {
         Self { start, len }
     }

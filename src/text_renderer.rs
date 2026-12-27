@@ -48,6 +48,7 @@ pub struct TextGlyph {
     pub width: u32,
     pub location: UVec2,
     pub effects: TextEffects,
+    #[allow(dead_code)]
     pub index: usize,
 }
 
@@ -74,27 +75,6 @@ impl TextBuffer {
     pub fn set_raw(&mut self, raw: impl Into<String>) {
         self.raw = raw.into();
         self.dirty = true;
-    }
-
-    pub fn set_vertical_align(&mut self, align: TextVerticalAlign) {
-        if self.settings.vertical_align != align {
-            self.settings.vertical_align = align;
-            self.dirty = true;
-        }
-    }
-
-    pub fn set_horizontal_align(&mut self, align: TextHorizontalAlign) {
-        if self.settings.horizontal_align != align {
-            self.settings.horizontal_align = align;
-            self.dirty = true;
-        }
-    }
-
-    pub fn set_max_line_width(&mut self, width: Option<u32>) {
-        if self.settings.max_line_width != width {
-            self.settings.max_line_width = width;
-            self.dirty = true;
-        }
     }
 
     pub fn rebuild(&mut self, atlas: &GlyphAtlas) {

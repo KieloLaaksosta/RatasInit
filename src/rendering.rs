@@ -22,7 +22,7 @@ pub struct MainCamera;
 impl Plugin for RenderingPlugin {
     fn build(&self, app: &mut App) {
         postprocess::add_plugins(app);
-        crate::maps::add_boundary_overlay_plugin(app);
+        crate::maps::add_boundary_overlay(app);
 
         app.add_systems(Startup, (setup_camera, load_all).chain())
             .add_systems(OnEnter(GameState::Menu), reset_camera_for_menu)

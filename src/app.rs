@@ -2,51 +2,65 @@ use crate::{
     assets::animation::SpriteAnimationPlugin,
     gameplay::GameplayPlugin,
     input::InputActionPlugin,
-    maps::{ActiveMap, Map, SetMapMessage, set_map, unload_map},
+    maps::{ActiveMap, MapState, load_map, unload_map},
+    menu::{MenuPlugin, MenuState},
     physics::PhysicsPlugin,
     rendering::RenderingPlugin,
     states::{GameState, add_sets},
     text_renderer::TextRenderPluging,
     tracking::TrackingPlugin,
-    ui::MenuPlugin,
 };
 use bevy::prelude::*;
+use bevy::window::{MonitorSelection, WindowMode};
 
 pub fn build() -> App {
     let mut app = App::new();
 
-    app.add_plugins(
+    configure_plugins(&mut app);
+    add_sets(&mut app);
+    configure_maps(&mut app);
+
+    app.add_systems(PostStartup, finished);
+
+    app
+}
+
+fn finished(
+    mut next_game_state: ResMut<NextState<GameState>>,
+    mut next_menu_state: ResMut<NextState<MenuState>>,
+) {
+    next_game_state.set(GameState::Menu);
+    next_menu_state.set(MenuState::MainMenu);
+}
+
+fn configure_plugins(app: &mut App) {
+    app.add_plugins((
         DefaultPlugins
             .set(WindowPlugin {
                 primary_window: Some(Window {
-                    resolution: (1280, 720).into(),
+                    mode: WindowMode::BorderlessFullscreen(MonitorSelection::Primary),
                     ..default()
                 }),
                 ..default()
             })
             .set(ImagePlugin::default_nearest()),
-    );
+        MenuPlugin,
+        RenderingPlugin,
+        SpriteAnimationPlugin,
+        TextRenderPluging,
+        PhysicsPlugin,
+        InputActionPlugin,
+        GameplayPlugin,
+        TrackingPlugin,
+    ));
+}
 
-    add_sets(&mut app);
-
-    app.add_plugins(MenuPlugin);
-    app.add_plugins(RenderingPlugin);
-    app.add_plugins(SpriteAnimationPlugin);
-    app.add_plugins(TextRenderPluging);
-
-    app.add_plugins(PhysicsPlugin);
-    app.add_plugins(InputActionPlugin);
-    app.add_plugins(GameplayPlugin);
-    app.add_plugins(TrackingPlugin);
-
+fn configure_maps(app: &mut App) {
     app.insert_resource(ActiveMap {
-        current: Map::TestMap,
+        current: MapState::TestMap,
         entity: None,
-    });
-
-    app.add_message::<SetMapMessage>();
-    app.add_systems(Update, set_map);
-    app.add_systems(OnExit(GameState::InGame), unload_map);
-
-    app
+    })
+    .add_sub_state::<MapState>()
+    .add_systems(OnEnter(MapState::TestMap), load_map)
+    .add_systems(OnExit(GameState::InGame), unload_map);
 }

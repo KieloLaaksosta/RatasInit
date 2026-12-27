@@ -53,6 +53,7 @@ pub struct PlayerController {
     pub thrust_backward: f32,
     pub torque: f32,
     pub was_accelerating: bool,
+    #[allow(dead_code)]
     pub out_of_bounds_time: f32,
 }
 
@@ -177,4 +178,5 @@ fn update_thruster_animation(
     }
 }
 
+#[allow(dead_code)]
 fn update_out_of_bounds() {}

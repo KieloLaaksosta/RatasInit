@@ -11,7 +11,7 @@ use bevy::{
 use super::MAP_RADIUS;
 use crate::rendering::MainCamera;
 
-pub fn add_boundary_overlay_plugin(app: &mut App) {
+pub fn add_boundary_overlay(app: &mut App) {
     app.add_plugins(FullscreenMaterialPlugin::<MapBoundaryOverlay>::default())
         .add_systems(Update, update_boundary_overlay);
 }
