@@ -1,4 +1,5 @@
 pub mod despawning;
+pub mod hp;
 
 use bevy::prelude::*;
 
@@ -9,9 +10,10 @@ use crate::objects::{
     spewer::update_spewer,
 };
 use crate::physics::collisions::do_collisions;
-use crate::states::{GameplayFixedSet, GameplayUpdateSet};
+use crate::states::{GameState, GameplayFixedSet, GameplayUpdateSet};
 
 use self::despawning::{despawn_despawning, destroy_colliding};
+use self::hp::{update_cd_displays, update_condition_points};
 
 pub struct GameplayPlugin;
 
@@ -24,8 +26,13 @@ impl Plugin for GameplayPlugin {
                 update_spewer,
                 update_g0_launcher,
                 update_g0_preview_spin,
+                update_condition_points,
             )
                 .in_set(GameplayUpdateSet),
+        )
+        .add_systems(
+            PostUpdate,
+            update_cd_displays.run_if(in_state(GameState::InGame)),
         )
         .add_systems(
             FixedUpdate,

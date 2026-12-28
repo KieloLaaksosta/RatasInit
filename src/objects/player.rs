@@ -1,6 +1,7 @@
 use super::{g0_launcher::spawn_g0_launcher, spewer::spawn_spewer};
 use crate::assets::animation::Animated;
 use crate::assets::sprites::SpriteBank;
+use crate::gameplay::hp::{ConditionPoints, spawn_cd_display};
 use crate::input::{Action, ActionState};
 use crate::loader::PlayerSheet;
 use crate::physics::components::*;
@@ -37,9 +38,11 @@ pub fn spawn_player(pos: Vec2, map: Entity, commands: &mut Commands, bank: &Spri
             },
             Transform::default(),
             Tracked,
+            ConditionPoints::new(10.0),
         ))
         .id();
 
+    spawn_cd_display(commands, map, id, 10.0, Vec2::ONE);
     spawn_spewer(id, commands);
     spawn_g0_launcher(id, commands);
 
