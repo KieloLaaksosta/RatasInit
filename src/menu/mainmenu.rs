@@ -445,11 +445,7 @@ fn choose_save(
             .get(menu.page * SAVE_SLOTS + menu.selected - 1)
             .map(|entry| entry.save.clone());
         if save.is_none() {
-            set_status(
-                buffers,
-                menu.status,
-                localisation.get("mainmenu", "empty_save_slot"),
-            );
+            set_status(buffers, menu.status, "________");
         }
         return save;
     }
