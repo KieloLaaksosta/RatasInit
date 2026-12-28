@@ -7,7 +7,7 @@ use crate::physics::components::*;
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 
-pub fn spawn_player(map: Entity, commands: &mut Commands, bank: &SpriteBank) -> Entity {
+pub fn spawn_player(pos: Vec2, map: Entity, commands: &mut Commands, bank: &SpriteBank) -> Entity {
     let entry = bank.entry(PlayerSheet::SHEET);
 
     let id = commands
@@ -26,9 +26,7 @@ pub fn spawn_player(map: Entity, commands: &mut Commands, bank: &SpriteBank) -> 
             PlayerController::default(),
             CircCollider { radius: 4.0 },
             NewtonianPhysicsBundle {
-                position: Position {
-                    value: Vec2::new(0.0, -75.0),
-                },
+                position: Position { value: pos },
                 mass: Mass::new(1.0),
                 ..default()
             },
