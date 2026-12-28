@@ -1,4 +1,4 @@
-use super::weapons::spawn_spewer;
+use super::{g0_launcher::spawn_g0_launcher, spewer::spawn_spewer};
 use crate::assets::animation::Animated;
 use crate::assets::sprites::SpriteBank;
 use crate::input::{Action, ActionState};
@@ -41,6 +41,7 @@ pub fn spawn_player(pos: Vec2, map: Entity, commands: &mut Commands, bank: &Spri
         .id();
 
     spawn_spewer(id, commands);
+    spawn_g0_launcher(id, commands);
 
     id
 }

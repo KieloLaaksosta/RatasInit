@@ -5,6 +5,7 @@ use bevy::prelude::*;
 pub enum Sheet {
     Esineet,
     PlayerShip,
+    G0,
     Count,
 }
 

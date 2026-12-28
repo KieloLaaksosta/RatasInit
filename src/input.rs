@@ -12,6 +12,7 @@ pub enum Action {
     CounterClockwise,
 
     PrimaryFire,
+    SecondaryFire,
 
     Select,
     MenuUp,
@@ -72,6 +73,10 @@ impl Default for KeyBindings {
                 (
                     Action::PrimaryFire,
                     vec![InputBinding::Key(KeyCode::ShiftLeft)],
+                ),
+                (
+                    Action::SecondaryFire,
+                    vec![InputBinding::Key(KeyCode::Space)],
                 ),
                 (Action::Select, vec![InputBinding::Key(KeyCode::Enter)]),
                 (

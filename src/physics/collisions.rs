@@ -2,7 +2,7 @@ use super::components::*;
 use bevy::prelude::*;
 use std::collections::HashSet;
 
-pub const RETENTION_FACTOR: f32 = 1.0;
+pub const RETENTION_FACTOR: f32 = 0.0;
 pub const SPATIAL_GRID_SIZE: f32 = 250.0;
 pub const SPATIAL_GRID_CELLS_PER_AXIS: usize = 16;
 const CORE_BUCKET_COUNT: usize = SPATIAL_GRID_CELLS_PER_AXIS * SPATIAL_GRID_CELLS_PER_AXIS;

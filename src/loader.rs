@@ -1,5 +1,5 @@
 use crate::assets::animation::{AnimClip, SheetGrid, register_grid_sheet};
-use crate::assets::asset_paths::{ESINEET_PATH, FONT_PATH, PLAYER_PATH};
+use crate::assets::asset_paths::{ESINEET_PATH, FONT_PATH, G0_PATH, PLAYER_PATH};
 use crate::assets::sprites::{EsineetSprite, Sheet, SpriteBank, register_sheet};
 use crate::text_renderer::GlyphAtlas;
 use bevy::prelude::*;
@@ -21,6 +21,18 @@ impl PlayerSheet {
     pub const ACCELERATE_START: AnimClip = Self::GRID.clip_from_row(0, 0, 4);
     pub const ACCELERATE: AnimClip = Self::GRID.clip_from_row(1, 0, 4);
     pub const ACCELERATE_END: AnimClip = Self::GRID.clip_from_row(2, 0, 4);
+}
+
+pub struct G0Sheet;
+
+impl G0Sheet {
+    pub const SHEET: Sheet = Sheet::G0;
+    pub const PATH: &str = G0_PATH;
+    pub const GRID: SheetGrid = SheetGrid {
+        tile_size: UVec2::new(12, 12),
+        columns: 3,
+        rows: 2,
+    };
 }
 
 pub fn load_all(
@@ -45,6 +57,15 @@ pub fn load_all(
         &mut layouts,
         PlayerSheet::PATH,
         PlayerSheet::GRID,
+    );
+
+    register_grid_sheet(
+        &mut bank,
+        G0Sheet::SHEET,
+        &asset_server,
+        &mut layouts,
+        G0Sheet::PATH,
+        G0Sheet::GRID,
     );
 
     let font_texture = asset_server.load(FONT_PATH);
