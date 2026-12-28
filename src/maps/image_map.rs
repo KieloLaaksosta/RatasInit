@@ -162,7 +162,7 @@ pub(super) fn build(
                     }),
                     ..default()
                 },
-                Transform::from_translation(center.extend(-10.0)),
+                Transform::from_translation(center.extend(-5.0)),
             ));
         }
 
