@@ -2,6 +2,7 @@ use bevy::prelude::*;
 
 use crate::{
     input::{Action, ActionState},
+    localization::Localisation,
     maps::MapState,
     menu::text_input::{TextInput, spawn_text_input},
     save::{self, Save},
@@ -31,11 +32,11 @@ const MAX_ID_LEN: usize = 8;
 const SAVE_SLOTS: usize = 4;
 const HIGHLIGHT: [u8; 4] = [255, 255, 0, 255];
 
-pub(super) fn load_mainmenu(commands: &mut Commands, root: Entity) {
+pub(super) fn load_mainmenu(commands: &mut Commands, root: Entity, localisation: &Localisation) {
     let layout = spawn_layout(commands, root);
-    spawn_placeholder(commands, layout);
+    spawn_placeholder(commands, layout, localisation);
     let saves = list_saves();
-    let input = spawn_id_input(commands, layout);
+    let input = spawn_id_input(commands, layout, localisation);
     let (save_items, page_indicators) = spawn_save_slots(commands, layout, &saves);
     let status = spawn_status(commands, layout);
     commands.entity(layout).insert(MainMenu {
@@ -83,11 +84,11 @@ fn spawn_layout(commands: &mut Commands, root: Entity) -> Entity {
         .id()
 }
 
-fn spawn_placeholder(commands: &mut Commands, parent: Entity) {
+fn spawn_placeholder(commands: &mut Commands, parent: Entity, localisation: &Localisation) {
     let text = spawn_text(
         parent,
         commands,
-        "PLACEHOLDER TILAA TULEVALLE PAIVITYKSELLE",
+        localisation.get("mainmenu", "update_placeholder"),
         TextSettings::centered(2),
     );
     commands.entity(text).insert(Node {
@@ -146,7 +147,7 @@ fn save_slot_label(save: &SaveEntry) -> String {
     format!("{} * {}", save.save.chosen_id, save.timestamp)
 }
 
-fn spawn_id_input(commands: &mut Commands, parent: Entity) -> Entity {
+fn spawn_id_input(commands: &mut Commands, parent: Entity, localisation: &Localisation) -> Entity {
     let input_group = commands
         .spawn((
             ChildOf(parent),
@@ -160,7 +161,12 @@ fn spawn_id_input(commands: &mut Commands, parent: Entity) -> Entity {
         ))
         .id();
 
-    spawn_text(input_group, commands, "SYÖTÄ ID", TextSettings::centered(2));
+    spawn_text(
+        input_group,
+        commands,
+        localisation.get("mainmenu", "enter_id"),
+        TextSettings::centered(4),
+    );
 
     let mut settings = TextSettings::centered(4);
     settings.monospace = true;
@@ -268,6 +274,7 @@ pub(super) fn main_menu_system(
     mut visibility: Query<&mut Visibility>,
     mut game_state: ResMut<NextState<GameState>>,
     mut map_state: ResMut<NextState<MapState>>,
+    localisation: Res<Localisation>,
 ) {
     let Ok(mut menu) = menus.single_mut() else {
         return;
@@ -285,7 +292,7 @@ pub(super) fn main_menu_system(
         return;
     }
 
-    if let Some(save) = choose_save(&menu, &inputs, &mut buffers) {
+    if let Some(save) = choose_save(&menu, &inputs, &mut buffers, &localisation) {
         commands.insert_resource(save);
         game_state.set(GameState::InGame);
         map_state.set(MapState::TestMap);
@@ -430,6 +437,7 @@ fn choose_save(
     menu: &MainMenu,
     inputs: &Query<&mut TextInput>,
     buffers: &mut Query<&mut TextBuffer>,
+    localisation: &Localisation,
 ) -> Option<Save> {
     if menu.selected > 0 {
         let save = menu
@@ -437,7 +445,11 @@ fn choose_save(
             .get(menu.page * SAVE_SLOTS + menu.selected - 1)
             .map(|entry| entry.save.clone());
         if save.is_none() {
-            set_status(buffers, menu.status, "EMPTY SAVE SLOT");
+            set_status(
+                buffers,
+                menu.status,
+                localisation.get("mainmenu", "empty_save_slot"),
+            );
         }
         return save;
     }
@@ -448,19 +460,28 @@ fn choose_save(
     }
     match Save::load_id(&id) {
         Ok(save) => Some(save),
-        Err(save::SaveError::NotFound(_)) => create_save(&id, buffers, menu.status),
+        Err(save::SaveError::NotFound(_)) => create_save(&id, buffers, menu.status, localisation),
         Err(_) => {
-            set_status(buffers, menu.status, "SAVE ERROR");
+            set_status(
+                buffers,
+                menu.status,
+                localisation.get("mainmenu", "save_error"),
+            );
             None
         }
     }
 }
 
-fn create_save(id: &str, buffers: &mut Query<&mut TextBuffer>, status: Entity) -> Option<Save> {
+fn create_save(
+    id: &str,
+    buffers: &mut Query<&mut TextBuffer>,
+    status: Entity,
+    localisation: &Localisation,
+) -> Option<Save> {
     let file_name = match save::unique_file_name(id) {
         Ok(file_name) => file_name,
         Err(_) => {
-            set_status(buffers, status, "SAVE ERROR");
+            set_status(buffers, status, localisation.get("mainmenu", "save_error"));
             return None;
         }
     };
@@ -469,13 +490,13 @@ fn create_save(id: &str, buffers: &mut Query<&mut TextBuffer>, status: Entity) -
         chosen_id: id.to_string(),
     };
     if save.clone().save().is_err() {
-        set_status(buffers, status, "SAVE ERROR");
+        set_status(buffers, status, localisation.get("mainmenu", "save_error"));
         return None;
     }
     Some(save)
 }
 
-fn set_status(buffers: &mut Query<&mut TextBuffer>, entity: Entity, text: &str) {
+fn set_status(buffers: &mut Query<&mut TextBuffer>, entity: Entity, text: impl Into<String>) {
     if let Ok(mut buffer) = buffers.get_mut(entity) {
         buffer.set_raw(text);
     }

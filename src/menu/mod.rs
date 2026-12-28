@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 
 use self::mainmenu::load_mainmenu;
+use crate::localization::Localisation;
 use crate::states::GameState;
 
 mod mainmenu;
@@ -57,8 +58,12 @@ fn clear_menu(commands: &mut Commands, root: Entity) {
     commands.entity(root).despawn_children();
 }
 
-fn spawn_main_menu(mut commands: Commands, active_root: Res<ActiveMenuRoot>) {
+fn spawn_main_menu(
+    mut commands: Commands,
+    active_root: Res<ActiveMenuRoot>,
+    localisation: Res<Localisation>,
+) {
     let root = active_root.0;
     clear_menu(&mut commands, root);
-    load_mainmenu(&mut commands, root);
+    load_mainmenu(&mut commands, root, &localisation);
 }

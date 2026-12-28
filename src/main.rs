@@ -3,6 +3,7 @@ mod assets;
 mod gameplay;
 mod input;
 mod loader;
+mod localization;
 mod maps;
 mod menu;
 mod objects;
