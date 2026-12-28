@@ -195,7 +195,6 @@ fn update_action_state(
     state.just_pressed = next_pressed.difference(&state.pressed).copied().collect();
     state.just_released = state.pressed.difference(&next_pressed).copied().collect();
     state.pressed = next_pressed;
-
 }
 
 fn is_menu_action(action: Action) -> bool {

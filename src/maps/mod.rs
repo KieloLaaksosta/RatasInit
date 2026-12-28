@@ -3,9 +3,13 @@ use bevy::ecs::system::Command;
 use bevy::prelude::*;
 
 mod boundary;
+mod image_map;
 mod test_map;
 
-pub use boundary::{MapBoundaryOverlay, add_boundary_overlay};
+pub use boundary::add_boundary_overlay;
+
+#[derive(Component)]
+pub struct UsesMapBoundary;
 
 pub const MAP_RADIUS: f32 = 250.0;
 
@@ -39,7 +43,6 @@ impl Command for UnloadMapCommand {
         despawn_active_map(world);
     }
 }
-
 struct LoadMapCommand(MapState);
 
 impl Command for LoadMapCommand {
@@ -57,7 +60,11 @@ impl Command for LoadMapCommand {
         active_map.entity = Some(map_entity);
 
         match self.0 {
-            MapState::TestMap => test_map::build(world, map_entity),
+            MapState::TestMap => {
+                image_map::build(world, map_entity, "test_map.json")
+                    .unwrap_or_else(|error| panic!("failed to load map: {error}"));
+                test_map::build(world, map_entity);
+            }
         }
     }
 }

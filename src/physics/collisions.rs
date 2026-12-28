@@ -4,15 +4,13 @@ use std::collections::HashSet;
 
 pub const RETENTION_FACTOR: f32 = 1.0;
 pub const SPATIAL_GRID_SIZE: f32 = 250.0;
-pub const SPATIAL_GRID_CELLS_PER_AXIS: i32 = 10;
-const SPATIAL_CELL_SIZE: f32 = SPATIAL_GRID_SIZE / SPATIAL_GRID_CELLS_PER_AXIS as f32;
-const GRID_MIN: f32 = -SPATIAL_GRID_SIZE * 0.5;
-const GRID_MAX: f32 = SPATIAL_GRID_SIZE * 0.5;
-const CORE_BUCKET_COUNT: usize = 100;
+pub const SPATIAL_GRID_CELLS_PER_AXIS: usize = 16;
+const CORE_BUCKET_COUNT: usize = SPATIAL_GRID_CELLS_PER_AXIS * SPATIAL_GRID_CELLS_PER_AXIS;
 const BUCKET_COUNT: usize = CORE_BUCKET_COUNT + 8;
 
 #[derive(Resource)]
 pub struct SpatialGrid {
+    size: Vec2,
     counts: [usize; BUCKET_COUNT],
     offsets: [usize; BUCKET_COUNT + 1],
     cursors: [usize; BUCKET_COUNT],
@@ -22,10 +20,19 @@ pub struct SpatialGrid {
 impl Default for SpatialGrid {
     fn default() -> Self {
         Self {
+            size: Vec2::splat(SPATIAL_GRID_SIZE),
             counts: [0; BUCKET_COUNT],
             offsets: [0; BUCKET_COUNT + 1],
             cursors: [0; BUCKET_COUNT],
             collider_indices: Vec::new(),
+        }
+    }
+}
+
+impl SpatialGrid {
+    pub fn set_size(&mut self, size: Vec2) {
+        if size.is_finite() && size.min_element() > 0.0 {
+            self.size = size;
         }
     }
 }
@@ -70,7 +77,7 @@ pub fn do_collisions(
         Option<&ParticleLayer>,
     )>,
     messages: MessageWriter<CollisionPair>,
-    mut grid: Local<SpatialGrid>,
+    mut grid: ResMut<SpatialGrid>,
 ) {
     collisions(objects, colliders, messages, &mut grid);
 }
@@ -82,10 +89,11 @@ fn find_object_collisions(
 ) -> Vec<(Entity, Entity)> {
     let mut pairs = Vec::new();
     let mut seen_pairs = HashSet::new();
+    let grid_size = grid.size;
 
     grid.counts.fill(0);
     for collider in colliders {
-        for_each_covered_bucket(collider, |bucket| grid.counts[bucket] += 1);
+        for_each_covered_bucket(collider, grid_size, |bucket| grid.counts[bucket] += 1);
     }
 
     grid.offsets[0] = 0;
@@ -97,7 +105,7 @@ fn find_object_collisions(
     grid.collider_indices.resize(grid.offsets[BUCKET_COUNT], 0);
 
     for (index, collider) in colliders.iter().enumerate() {
-        for_each_covered_bucket(collider, |bucket| {
+        for_each_covered_bucket(collider, grid_size, |bucket| {
             let slot = grid.cursors[bucket];
             grid.collider_indices[slot] = index;
             grid.cursors[bucket] += 1;
@@ -106,7 +114,7 @@ fn find_object_collisions(
 
     for &obj_idx in object_indices {
         let obj = colliders[obj_idx];
-        for_each_covered_bucket(&obj, |bucket| {
+        for_each_covered_bucket(&obj, grid_size, |bucket| {
             for slot in grid.offsets[bucket]..grid.offsets[bucket + 1] {
                 let other_idx = grid.collider_indices[slot];
                 let other = colliders[other_idx];
@@ -126,22 +134,29 @@ fn find_object_collisions(
     pairs
 }
 
-fn for_each_covered_bucket(collider: &ColliderSnapshot, mut visit: impl FnMut(usize)) {
+fn for_each_covered_bucket(
+    collider: &ColliderSnapshot,
+    grid_size: Vec2,
+    mut visit: impl FnMut(usize),
+) {
     let radius = collider.radius.max(0.0);
     let min_x = collider.pos.x - radius;
     let max_x = collider.pos.x + radius;
     let min_y = collider.pos.y - radius;
     let max_y = collider.pos.y + radius;
 
+    let grid_min = -grid_size * 0.5;
+    let grid_max = grid_size * 0.5;
+    let cell_size = grid_size / SPATIAL_GRID_CELLS_PER_AXIS as f32;
     for y in 0..SPATIAL_GRID_CELLS_PER_AXIS {
-        let cell_min_y = GRID_MIN + y as f32 * SPATIAL_CELL_SIZE;
-        let cell_max_y = cell_min_y + SPATIAL_CELL_SIZE;
+        let cell_min_y = grid_min.y + y as f32 * cell_size.y;
+        let cell_max_y = cell_min_y + cell_size.y;
         if max_y < cell_min_y || min_y > cell_max_y {
             continue;
         }
         for x in 0..SPATIAL_GRID_CELLS_PER_AXIS {
-            let cell_min_x = GRID_MIN + x as f32 * SPATIAL_CELL_SIZE;
-            let cell_max_x = cell_min_x + SPATIAL_CELL_SIZE;
+            let cell_min_x = grid_min.x + x as f32 * cell_size.x;
+            let cell_max_x = cell_min_x + cell_size.x;
             if max_x >= cell_min_x && min_x <= cell_max_x {
                 visit((y * SPATIAL_GRID_CELLS_PER_AXIS + x) as usize);
             }
@@ -149,14 +164,14 @@ fn for_each_covered_bucket(collider: &ColliderSnapshot, mut visit: impl FnMut(us
     }
 
     let overflow = [
-        min_x < GRID_MIN && max_y >= GRID_MAX,
-        max_y >= GRID_MAX && max_x >= GRID_MIN && min_x <= GRID_MAX,
-        max_x >= GRID_MAX && max_y >= GRID_MAX,
-        min_x < GRID_MIN && max_y >= GRID_MIN && min_y <= GRID_MAX,
-        max_x >= GRID_MAX && max_y >= GRID_MIN && min_y <= GRID_MAX,
-        min_x < GRID_MIN && min_y < GRID_MIN,
-        min_y < GRID_MIN && max_x >= GRID_MIN && min_x <= GRID_MAX,
-        max_x >= GRID_MAX && min_y < GRID_MIN,
+        min_x < grid_min.x && max_y >= grid_max.y,
+        max_y >= grid_max.y && max_x >= grid_min.x && min_x <= grid_max.x,
+        max_x >= grid_max.x && max_y >= grid_max.y,
+        min_x < grid_min.x && max_y >= grid_min.y && min_y <= grid_max.y,
+        max_x >= grid_max.x && max_y >= grid_min.y && min_y <= grid_max.y,
+        min_x < grid_min.x && min_y < grid_min.y,
+        min_y < grid_min.y && max_x >= grid_min.x && min_x <= grid_max.x,
+        max_x >= grid_max.x && min_y < grid_min.y,
     ];
     for (index, overlaps) in overflow.into_iter().enumerate() {
         if overlaps {

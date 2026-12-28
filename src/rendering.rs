@@ -51,7 +51,6 @@ fn setup_camera(mut commands: Commands) {
             ..default()
         },
         postprocess::CrtPostProcess::default(),
-        crate::maps::MapBoundaryOverlay::default(),
         WORLD_LAYER,
         MainCamera,
     ));

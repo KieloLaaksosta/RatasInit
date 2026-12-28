@@ -1,1 +1,0 @@
-- Wrapper for rendering text one char or one line at a time. Tied to animation tick

@@ -1,5 +1,5 @@
 use crate::assets::animation::{AnimClip, SheetGrid, register_grid_sheet};
-use crate::assets::asset_paths::{ESINEET_PATH, FONT_PATH, PLAYER_PATH, asset_path};
+use crate::assets::asset_paths::{ESINEET_PATH, FONT_PATH, PLAYER_PATH};
 use crate::assets::sprites::{EsineetSprite, Sheet, SpriteBank, register_sheet};
 use crate::text_renderer::GlyphAtlas;
 use bevy::prelude::*;
@@ -8,7 +8,7 @@ pub struct PlayerSheet;
 
 impl PlayerSheet {
     pub const SHEET: Sheet = Sheet::PlayerShip;
-    pub const PATH: &[&str] = PLAYER_PATH;
+    pub const PATH: &str = PLAYER_PATH;
     pub const GRID: SheetGrid = SheetGrid {
         tile_size: UVec2::new(16, 23),
         columns: 4,
@@ -34,7 +34,7 @@ pub fn load_all(
         &mut bank,
         &asset_server,
         &mut layouts,
-        asset_path(ESINEET_PATH).to_string_lossy(),
+        ESINEET_PATH,
         UVec2::new(160, 153),
     );
 
@@ -43,11 +43,11 @@ pub fn load_all(
         PlayerSheet::SHEET,
         &asset_server,
         &mut layouts,
-        asset_path(PlayerSheet::PATH).to_string_lossy(),
+        PlayerSheet::PATH,
         PlayerSheet::GRID,
     );
 
-    let font_texture = asset_server.load(asset_path(FONT_PATH));
+    let font_texture = asset_server.load(FONT_PATH);
     let glyph_atlas = GlyphAtlas::setup(font_texture, &mut layouts);
 
     commands.insert_resource(bank);

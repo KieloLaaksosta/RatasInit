@@ -6,6 +6,7 @@ use crate::{
 };
 
 pub(super) fn build(world: &mut World, map_entity: Entity) {
+    world.entity_mut(map_entity);
     world.resource_scope(|world, bank: Mut<SpriteBank>| {
         let mut commands = world.commands();
         spawn_player(map_entity, &mut commands, &bank);
