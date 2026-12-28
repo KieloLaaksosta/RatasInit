@@ -39,6 +39,12 @@ struct ColliderSnapshot {
     is_particle: bool,
 }
 
+#[derive(Clone, Copy)]
+enum ColliderShape {
+    Circle { radius: f32 },
+    Rectangle { half_size: Vec2, rotation: f32 },
+}
+
 #[derive(Message, Clone, Copy)]
 pub struct CollisionPair {
     pub a: Entity,
@@ -46,11 +52,19 @@ pub struct CollisionPair {
 }
 
 pub fn do_collisions(
-    objects: Query<Entity, (With<CircCollider>, Without<ParticleLayer>)>,
+    objects: Query<
+        Entity,
+        (
+            Or<(With<CircCollider>, With<RectCollider>)>,
+            Without<ParticleLayer>,
+        ),
+    >,
     colliders: Query<(
         Entity,
         &mut Position,
-        &CircCollider,
+        Option<&CircCollider>,
+        Option<&RectCollider>,
+        Option<&Rotation>,
         Option<&Mass>,
         Option<&mut Velocity>,
         Option<&ParticleLayer>,
@@ -58,7 +72,7 @@ pub fn do_collisions(
     messages: MessageWriter<CollisionPair>,
     mut grid: Local<SpatialGrid>,
 ) {
-    circle_collisions(objects, colliders, messages, &mut grid);
+    collisions(objects, colliders, messages, &mut grid);
 }
 
 fn find_object_collisions(
@@ -104,10 +118,7 @@ fn find_object_collisions(
                     continue;
                 }
 
-                let max_dist = obj.radius + other.radius;
-                if obj.pos.distance_squared(other.pos) <= max_dist * max_dist {
-                    pairs.push((obj.entity, other.entity));
-                }
+                pairs.push((obj.entity, other.entity));
             }
         });
     }
@@ -154,12 +165,20 @@ fn for_each_covered_bucket(collider: &ColliderSnapshot, mut visit: impl FnMut(us
     }
 }
 
-fn circle_collisions(
-    objects: Query<Entity, (With<CircCollider>, Without<ParticleLayer>)>,
+fn collisions(
+    objects: Query<
+        Entity,
+        (
+            Or<(With<CircCollider>, With<RectCollider>)>,
+            Without<ParticleLayer>,
+        ),
+    >,
     mut colliders: Query<(
         Entity,
         &mut Position,
-        &CircCollider,
+        Option<&CircCollider>,
+        Option<&RectCollider>,
+        Option<&Rotation>,
         Option<&Mass>,
         Option<&mut Velocity>,
         Option<&ParticleLayer>,
@@ -170,12 +189,22 @@ fn circle_collisions(
     let snapshots: Vec<ColliderSnapshot> = colliders
         .iter()
         .map(
-            |(entity, pos, collider, mass, _, particle_layer)| ColliderSnapshot {
-                entity,
-                pos: pos.value,
-                radius: collider.radius,
-                inv_mass: mass.map_or(0.0, |m| m.inv_mass()),
-                is_particle: particle_layer.is_some(),
+            |(entity, pos, circle, rectangle, _rotation, mass, _, particle_layer)| {
+                let radius = match (circle, rectangle) {
+                    (Some(circle), _) => circle.radius,
+                    (None, Some(rectangle)) => {
+                        let half_size = rectangle.half_size.abs();
+                        half_size.length()
+                    }
+                    (None, None) => 0.0,
+                };
+                ColliderSnapshot {
+                    entity,
+                    pos: pos.value,
+                    radius,
+                    inv_mass: mass.map_or(0.0, |m| m.inv_mass()),
+                    is_particle: particle_layer.is_some(),
+                }
             },
         )
         .collect();
@@ -189,7 +218,10 @@ fn circle_collisions(
 
     for (entity_a, entity_b) in candidate_pairs {
         let Ok(
-            [(_, mut pos_a, col_a, mass_a, mut vel_a, layer_a), (_, mut pos_b, col_b, mass_b, mut vel_b, layer_b)],
+            [
+                (_, mut pos_a, circ_a, rect_a, rot_a, mass_a, mut vel_a, layer_a),
+                (_, mut pos_b, circ_b, rect_b, rot_b, mass_b, mut vel_b, layer_b),
+            ],
         ) = colliders.get_many_mut([entity_a, entity_b])
         else {
             continue;
@@ -207,22 +239,13 @@ fn circle_collisions(
             continue;
         }
 
-        let delta = pos_b.value - pos_a.value;
-        let dist_sq = delta.length_squared();
-        let min_dist = col_a.radius + col_b.radius;
-
-        if dist_sq >= min_dist * min_dist {
+        let shape_a = snapshot_shape(circ_a, rect_a, rot_a);
+        let shape_b = snapshot_shape(circ_b, rect_b, rot_b);
+        let Some((normal, penetration)) =
+            collision_manifold(pos_a.value, shape_a, pos_b.value, shape_b)
+        else {
             continue;
-        }
-
-        let dist = dist_sq.sqrt();
-        let normal = if dist > f32::EPSILON {
-            delta / dist
-        } else {
-            Vec2::Y
         };
-
-        let penetration = min_dist - dist;
         let correction = normal * (penetration / total_inv_mass);
         pos_a.value -= correction * inv_m_a;
         pos_b.value += correction * inv_m_b;
@@ -260,4 +283,142 @@ fn circle_collisions(
             }
         }
     }
+}
+
+fn snapshot_shape(
+    circle: Option<&CircCollider>,
+    rect: Option<&RectCollider>,
+    rotation: Option<&Rotation>,
+) -> ColliderShape {
+    match (circle, rect) {
+        (Some(circle), _) => ColliderShape::Circle {
+            radius: circle.radius,
+        },
+        (None, Some(rect)) => ColliderShape::Rectangle {
+            half_size: rect.half_size.abs(),
+            rotation: rotation.map_or(0.0, |r| r.radian),
+        },
+        _ => ColliderShape::Circle { radius: 0.0 },
+    }
+}
+
+fn axes(rotation: f32) -> [Vec2; 2] {
+    [
+        Vec2::from_angle(rotation),
+        Vec2::from_angle(rotation + std::f32::consts::FRAC_PI_2),
+    ]
+}
+
+fn collision_manifold(
+    a_pos: Vec2,
+    a: ColliderShape,
+    b_pos: Vec2,
+    b: ColliderShape,
+) -> Option<(Vec2, f32)> {
+    match (a, b) {
+        (ColliderShape::Circle { radius: ar }, ColliderShape::Circle { radius: br }) => {
+            circle_manifold(a_pos, ar, b_pos, br)
+        }
+        (
+            ColliderShape::Rectangle {
+                half_size: ah,
+                rotation: ar,
+            },
+            ColliderShape::Rectangle {
+                half_size: bh,
+                rotation: br,
+            },
+        ) => {
+            let delta = b_pos - a_pos;
+            let aa = axes(ar);
+            let ba = axes(br);
+            let mut best_overlap = f32::INFINITY;
+            let mut best_axis = Vec2::Y;
+            for axis in aa.into_iter().chain(ba) {
+                let ra = ah.x * axis.dot(aa[0]).abs() + ah.y * axis.dot(aa[1]).abs();
+                let rb = bh.x * axis.dot(ba[0]).abs() + bh.y * axis.dot(ba[1]).abs();
+                let overlap = ra + rb - delta.dot(axis).abs();
+                if overlap <= 0.0 {
+                    return None;
+                }
+                if overlap < best_overlap {
+                    best_overlap = overlap;
+                    best_axis = axis;
+                }
+            }
+            Some((
+                if delta.dot(best_axis) < 0.0 {
+                    -best_axis
+                } else {
+                    best_axis
+                },
+                best_overlap,
+            ))
+        }
+        (
+            ColliderShape::Circle { radius },
+            ColliderShape::Rectangle {
+                half_size,
+                rotation,
+            },
+        ) => circle_rect_manifold(a_pos, radius, b_pos, half_size, rotation).map(|(n, p)| (-n, p)),
+        (
+            ColliderShape::Rectangle {
+                half_size,
+                rotation,
+            },
+            ColliderShape::Circle { radius },
+        ) => circle_rect_manifold(b_pos, radius, a_pos, half_size, rotation),
+    }
+}
+
+fn circle_manifold(a: Vec2, ar: f32, b: Vec2, br: f32) -> Option<(Vec2, f32)> {
+    let delta = b - a;
+    let distance = delta.length();
+    let penetration = ar + br - distance;
+    (penetration > 0.0).then_some((
+        if distance > f32::EPSILON {
+            delta / distance
+        } else {
+            Vec2::Y
+        },
+        penetration,
+    ))
+}
+
+fn circle_rect_manifold(
+    circle: Vec2,
+    radius: f32,
+    rect: Vec2,
+    half: Vec2,
+    rotation: f32,
+) -> Option<(Vec2, f32)> {
+    let basis = axes(rotation);
+    let local = Vec2::new((circle - rect).dot(basis[0]), (circle - rect).dot(basis[1]));
+    let closest = local.clamp(-half, half);
+    let difference = local - closest;
+    let distance = difference.length();
+    let normal_local;
+    let penetration;
+    if distance > f32::EPSILON {
+        penetration = radius - distance;
+        if penetration <= 0.0 {
+            return None;
+        }
+        normal_local = difference / distance;
+    } else {
+        let dx = half.x - local.x.abs();
+        let dy = half.y - local.y.abs();
+        if dx < dy {
+            normal_local = Vec2::new(if local.x < 0.0 { -1.0 } else { 1.0 }, 0.0);
+            penetration = radius + dx;
+        } else {
+            normal_local = Vec2::new(0.0, if local.y < 0.0 { -1.0 } else { 1.0 });
+            penetration = radius + dy;
+        }
+    }
+    Some((
+        basis[0] * normal_local.x + basis[1] * normal_local.y,
+        penetration,
+    ))
 }

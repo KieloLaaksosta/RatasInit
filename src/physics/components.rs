@@ -77,6 +77,11 @@ pub struct CircCollider {
     pub radius: f32,
 }
 
+#[derive(Component, Default, Clone, Copy)]
+pub struct RectCollider {
+    pub half_size: Vec2,
+}
+
 #[derive(Component, Clone, Copy)]
 pub struct ParticleLayer;
 
