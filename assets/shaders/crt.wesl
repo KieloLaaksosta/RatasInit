@@ -34,7 +34,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
 
     let scanline = 0.85 + 0.15 * sin(in.uv.y * 240.0 * 6.2831853);
 
-    let corner_radius = 0.08;
+    let corner_radius = 0.02;
     let sdf = rounded_box_sdf(centred, vec2<f32>(0.5, 0.5), corner_radius);
     let vignette = smoothstep(0.0, -0.02, sdf);
 
