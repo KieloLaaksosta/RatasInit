@@ -122,7 +122,8 @@ pub(super) fn build(
     let tile_f = TILE_SIZE as f32;
 
     if let Some(mut grid) = world.get_resource_mut::<SpatialGrid>() {
-        grid.set_size(Vec2::new(width_f, height_f));
+        let interior_size = Vec2::new(width_f - 2.0 * tile_f, height_f - 2.0 * tile_f);
+        grid.set_size(interior_size.max(Vec2::splat(1.0)));
     }
 
     world.resource_scope(|world, mut layouts: Mut<Assets<TextureAtlasLayout>>| {
