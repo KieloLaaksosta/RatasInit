@@ -33,7 +33,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     var out_rgb = screen_color.rgb;
 
     if area_mask > 0.001 {
-        let area_color = vec3<f32>(1.0, 0.5, 0.0);
+        let area_color = vec3<f32>(0.976, 0.337, 0.016);
         out_rgb = mix(out_rgb, area_color, 0.2 * area_mask);
     }
 

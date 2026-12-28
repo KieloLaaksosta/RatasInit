@@ -1,12 +1,13 @@
 use bevy::{
     core_pipeline::{
-        Core2d, Core2dSystems,
+        Core2d,
         fullscreen_material::{FullscreenMaterial, FullscreenMaterialPlugin},
-        tonemapping::tonemapping,
+        upscaling::upscaling,
     },
     prelude::*,
     render::{RenderApp, extract_component::ExtractComponent, render_resource::ShaderType},
     shader::ShaderRef,
+    ui_render::ui_pass,
 };
 
 pub fn add_plugins(app: &mut App) {
@@ -32,7 +33,9 @@ impl FullscreenMaterial for CrtPostProcess {
     fn schedule_configs(
         system: bevy::ecs::schedule::ScheduleConfigs<bevy::ecs::system::BoxedSystem>,
     ) -> bevy::ecs::schedule::ScheduleConfigs<bevy::ecs::system::BoxedSystem> {
-        system.in_set(Core2dSystems::PostProcess).after(tonemapping)
+        system
+            .after(ui_pass)
+            .before(upscaling)
     }
 }
 
