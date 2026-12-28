@@ -1,5 +1,5 @@
 use crate::assets::animation::{AnimClip, SheetGrid, register_grid_sheet};
-use crate::assets::asset_paths::{ESINEET_PATH, PLAYER_PATH, asset_path};
+use crate::assets::asset_paths::{ESINEET_PATH, FONT_PATH, PLAYER_PATH, asset_path};
 use crate::assets::sprites::{EsineetSprite, Sheet, SpriteBank, register_sheet};
 use crate::text_renderer::GlyphAtlas;
 use bevy::prelude::*;
@@ -47,7 +47,7 @@ pub fn load_all(
         PlayerSheet::GRID,
     );
 
-    let font_texture = asset_server.load("SpriteSheets/font.png");
+    let font_texture = asset_server.load(asset_path(FONT_PATH));
     let glyph_atlas = GlyphAtlas::setup(font_texture, &mut layouts);
 
     commands.insert_resource(bank);
