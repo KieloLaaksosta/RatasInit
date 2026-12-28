@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="fi" class="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2D Kollisio- ja Karttaeditori (Bevy JSON)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        panel: '#18181b',
+                        panelBorder: '#27272a',
+                        canvasBg: '#09090b',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #09090b;
+            color: #f4f4f5;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* Custom scrollbar for dark UI */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #52525b;
+        }
+
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            opacity: 1;
+        }
+    </style>
+</head>
+
+<body class="flex flex-col h-screen w-screen font-sans text-sm">
+
+    <!-- Ylätyökalupalkki -->
+    <header
+        class="h-14 shrink-0 bg-panel border-b border-panelBorder px-3 flex items-center justify-between gap-2 z-20 overflow-x-auto">
+        <div class="flex items-center gap-3 shrink-0">
+            <div class="flex items-center gap-2 font-semibold text-zinc-100">
+                <span
+                    class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 2" />
+                        <rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor" fill-opacity="0.25" />
+                    </svg>
+                </span>
+                <span class="hidden sm:inline">Kartta-Collider Editori</span>
+            </div>
+
+            <div class="h-6 w-px bg-zinc-700/70"></div>
+
+            <!-- Työkalut -->
+            <div class="flex items-center bg-zinc-900 p-1 rounded-lg border border-zinc-800 gap-1">
+                <button id="toolSelect" title="Valitse / Siirrä (V)"
+                    class="px-2.5 py-1 rounded-md flex items-center gap-1.5 text-xs font-medium transition bg-emerald-600 text-white">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z" />
+                    </svg>
+                    <span>Valitse</span>
+                    <kbd class="text-[10px] opacity-75 font-mono">V</kbd>
+                </button>
+                <button id="toolDraw" title="Piirrä suorakulmio (R)"
+                    class="px-2.5 py-1 rounded-md flex items-center gap-1.5 text-xs font-medium transition text-zinc-300 hover:bg-zinc-800">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                    </svg>
+                    <span>Piirrä</span>
+                    <kbd class="text-[10px] opacity-75 font-mono">R</kbd>
+                </button>
+            </div>
+
+            <div class="h-6 w-px bg-zinc-700/70"></div>
+
+            <!-- Undo / Redo -->
+            <div class="flex items-center gap-1">
+                <button id="btnUndo" title="Kumoa (Ctrl+Z)"
+                    class="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 disabled:opacity-30 disabled:pointer-events-none">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M9 14L4 9l5-5" />
+                        <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+                    </svg>
+                </button>
+                <button id="btnRedo" title="Tee uudelleen (Ctrl+Y)"
+                    class="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 disabled:opacity-30 disabled:pointer-events-none">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M15 14l5-5-5-5" />
+                        <path d="M4 20v-7a4 4 0 0 1 4-4h12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="h-6 w-px bg-zinc-700/70"></div>
+
+            <!-- Snappaus -->
+            <div class="flex items-center gap-2 text-xs">
+                <label class="flex items-center gap-1.5 cursor-pointer text-zinc-300 hover:text-white"
+                    title="Kytke snappaus päälle/pois (G)">
+                    <input id="snapEnabled" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5 rounded">
+                    <span>Snap</span>
+                </label>
+                <select id="snapSize"
+                    class="bg-zinc-900 border border-zinc-700 rounded-md px-2 py-1 text-xs font-mono text-zinc-200 focus:outline-none focus:border-emerald-500">
+                    <option value="1" selected>1 px</option>
+                    <option value="5">5 px</option>
+                    <option value="10">10 px</option>
+                    <option value="16">16 px</option>
+                    <option value="32">32 px</option>
+                    <option value="320">320 px</option>
+                </select>
+                <label class="flex items-center gap-1.5 cursor-pointer text-zinc-300 hover:text-white ml-1">
+                    <input id="showGrid" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5 rounded">
+                    <span>Ruudukko</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Oikea laita: kuva & JSON -->
+        <div class="flex items-center gap-2 shrink-0">
+            <button id="btnFitView" title="Sovita kartta ruudulle (Ctrl+0)"
+                class="px-2.5 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 border border-zinc-700 transition">
+                Sovita näkymä
+            </button>
+            <label
+                class="px-2.5 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 border border-zinc-700 cursor-pointer transition">
+                Lataa kuva
+                <input id="imageInput" type="file" accept="image/*" class="hidden">
+            </label>
+            <button id="btnOpenImport"
+                class="px-2.5 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 border border-zinc-700 transition">
+                Tuo JSON
+            </button>
+            <button id="btnCopyJson"
+                class="px-2.5 py-1.5 rounded-md bg-emerald-600/20 hover:bg-emerald-600/30 text-xs font-medium text-emerald-300 border border-emerald-500/40 transition">
+                Kopioi JSON
+            </button>
+            <button id="btnDownloadJson"
+                class="px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-white transition">
+                Lataa .json
+            </button>
+        </div>
+    </header>
+
+    <!-- Pääsisältö -->
+    <div class="flex flex-1 min-h-0 overflow-hidden">
+
+        <!-- Canvas-alue -->
+        <main id="canvasContainer" class="relative flex-1 bg-canvasBg overflow-hidden">
+            <canvas id="editorCanvas"></canvas>
+
+            <!-- Drag & drop -overlay -->
+            <div id="dropOverlay"
+                class="pointer-events-none hidden absolute inset-0 bg-emerald-500/15 border-2 border-dashed border-emerald-400 flex items-center justify-center z-30">
+                <div
+                    class="bg-zinc-900/90 px-6 py-4 rounded-xl border border-emerald-500/40 text-emerald-300 font-medium text-base shadow-xl">
+                    Pudota kartan kuva tai JSON-tiedosto tähän
+                </div>
+            </div>
+
+            <!-- Koordinaatti- ja zoom-palkki vasen alakulma -->
+            <div class="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 z-10">
+                <div id="coordsBadge"
+                    class="bg-zinc-900/90 backdrop-blur border border-zinc-700/80 rounded-lg px-2.5 py-1 font-mono text-xs text-zinc-200 shadow-lg">
+                    X: <span class="text-emerald-400">0</span> &nbsp; Y: <span class="text-emerald-400">0</span>
+                </div>
+                <div id="zoomBadge"
+                    class="bg-zinc-900/90 backdrop-blur border border-zinc-700/80 rounded-lg px-2.5 py-1 font-mono text-xs text-zinc-300 shadow-lg">
+                    100%
+                </div>
+                <div
+                    class="hidden md:block bg-zinc-900/80 backdrop-blur border border-zinc-800 rounded-lg px-2.5 py-1 text-[11px] text-zinc-400">
+                    Rulla: Zoom • Välilyönti / Oikea / Keskinappi: Pannaa • Del: Poista
+                </div>
+            </div>
+
+            <!-- Ilmoitus-toast -->
+            <div id="toast"
+                class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-3 left-1/2 -translate-x-1/2 bg-zinc-900 border border-emerald-500/50 text-emerald-300 px-4 py-2 rounded-lg text-xs font-medium shadow-xl z-40">
+                Kopioitu!
+            </div>
+        </main>
+
+        <!-- Oikea sivupaneeli -->
+        <aside class="w-80 lg:w-[340px] shrink-0 bg-panel border-l border-panelBorder flex flex-col min-h-0 z-10">
+            <!-- Välilehdet -->
+            <div class="flex border-b border-panelBorder bg-zinc-900/50 text-xs font-medium shrink-0">
+                <button data-tab="tabInspector"
+                    class="tab-btn flex-1 py-2.5 border-b-2 border-emerald-500 text-emerald-400">Muokkaus</button>
+                <button data-tab="tabMap"
+                    class="tab-btn flex-1 py-2.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200">Kartta</button>
+                <button data-tab="tabJson"
+                    class="tab-btn flex-1 py-2.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200">JSON</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-3 space-y-4">
+
+                <!-- Välilehti 1: Muokkaus & Collider-lista -->
+                <div id="tabInspector" class="tab-panel space-y-4">
+
+                    <!-- Valitun colliderin tiedot -->
+                    <section class="bg-zinc-900/60 border border-zinc-800 rounded-xl p-3 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Valittu Collider
+                            </h2>
+                            <div id="selectedActions" class="flex items-center gap-1 opacity-40 pointer-events-none">
+                                <button id="btnDuplicate" title="Monista"
+                                    class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-200 border border-zinc-700">Monista</button>
+                                <button id="btnDelete" title="Poista (Delete)"
+                                    class="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-[11px] text-rose-300 border border-rose-500/30">Poista</button>
+                            </div>
+                        </div>
+
+                        <div id="noSelectionMsg" class="text-xs text-zinc-500 py-2 text-center">
+                            Valitse collider listasta tai kankaalta,<br>tai piirrä uusi (<kbd
+                                class="font-mono text-zinc-400">R</kbd>).
+                        </div>
+
+                        <div id="inspectorFields" class="hidden space-y-2.5">
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="block">
+                                    <span class="text-[11px] text-zinc-400">Keskipiste X (px)</span>
+                                    <input id="inpCx" type="number" step="1"
+                                        class="mt-0.5 w-full bg-zinc-950 border border-zinc-700 rounded-md px-2 py-1 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500">
+                                </label>
+                                <label class="block">
+                                    <span class="text-[11px] text-zinc-400">Keskipiste Y (px)</span>
+                                    <input id="inpCy" type="number" step="1"
+                                        class="mt-0.5 w-full bg-zinc-950 border border-zinc-700 rounded-md px-2 py-1 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500">
+                                </label>
+                                <label class="block">
+                                    <span class="text-[11px] text-zinc-400">Leveys (px)</span>
+                                    <input id="inpW" type="number" step="1" min="1"
+                                        class="mt-0.5 w-full bg-zinc-950 border border-zinc-700 rounded-md px-2 py-1 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500">
+                                </label>
+                                <label class="block">
+                                    <span class="text-[11px] text-zinc-400">Korkeus (px)</span>
+                                    <input id="inpH" type="number" step="1" min="1"
+                                        class="mt-0.5 w-full bg-zinc-950 border border-zinc-700 rounded-md px-2 py-1 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500">
+                                </label>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 items-end">
+                                <label class="block">
+                                    <span class="text-[11px] text-zinc-400">Kulma (°)</span>
+                                    <input id="inpAngle" type="number" step="1"
+                                        class="mt-0.5 w-full bg-zinc-950 border border-zinc-700 rounded-md px-2 py-1 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500">
+                                </label>
+                                <button id="btnResetAngle"
+                                    class="px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs text-zinc-300">Nollaa
+                                    kulma</button>
+                            </div>
+                            <div class="pt-1 border-t border-zinc-800/80">
+                                <div class="text-[10px] text-zinc-500 font-mono mb-1">Kulmakoordinaatit (corners)</div>
+                                <div id="cornersPreview"
+                                    class="grid grid-cols-2 gap-1 font-mono text-[10px] text-zinc-400"></div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Collider-lista -->
+                    <section class="space-y-2">
+                        <div class="flex items-center justify-between px-0.5">
+                            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Colliderit (<span
+                                    id="colliderCount">0</span>)</h2>
+                            <button id="btnAddQuick"
+                                class="text-[11px] text-emerald-400 hover:text-emerald-300 font-medium">+ Lisää
+                                suorakulmio</button>
+                        </div>
+                        <div id="colliderList" class="space-y-1.5"></div>
+                    </section>
+                </div>
+
+                <!-- Välilehti 2: Kartan asetukset -->
+                <div id="tabMap" class="tab-panel hidden space-y-4">
+                    <section class="bg-zinc-900/60 border border-zinc-800 rounded-xl p-3 space-y-3">
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Karttamääritys</h2>
+                        <label class="block">
+                            <span class="text-[11px] text-zinc-400">Kuvatiedoston nimi (JSON: "image")</span>
+                            <input id="inpImageName" type="text"
+                                class="mt-0.5 w-full bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500">
+                        </label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="block">
+                                <span class="text-[11px] text-zinc-400">Columns (sarakkeet)</span>
+                                <input id="inpCols" type="number" min="1" step="1"
+                                    class="mt-0.5 w-full bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500">
+                            </label>
+                            <label class="block">
+                                <span class="text-[11px] text-zinc-400">Rows (rivit)</span>
+                                <input id="inpRows" type="number" min="1" step="1"
+                                    class="mt-0.5 w-full bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500">
+                            </label>
+                        </div>
+                        <div class="text-[11px] text-zinc-400 flex items-center justify-between pt-1">
+                            <span>Kartan koko: <strong id="mapSizeLabel" class="font-mono text-zinc-200">320 × 640
+                                    px</strong></span>
+                            <span class="text-zinc-500">TILE = 320px</span>
+                        </div>
+                    </section>
+
+                    <section class="bg-zinc-900/60 border border-zinc-800 rounded-xl p-3 space-y-3">
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Taustakuva</h2>
+                        <label class="block">
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span>Läpinäkyvyys (Opacity)</span>
+                                <span id="opacityVal" class="font-mono text-zinc-200">85%</span>
+                            </div>
+                            <input id="inpOpacity" type="range" min="0" max="100" value="85"
+                                class="w-full accent-emerald-500">
+                        </label>
+                        <div class="flex items-center justify-between text-xs pt-1">
+                            <span id="imgStatus" class="text-zinc-500 truncate pr-2">Ei kuvaa ladattuna</span>
+                            <button id="btnAutoTiles"
+                                class="shrink-0 px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] text-zinc-300 disabled:opacity-40"
+                                disabled>Laske tiilet</button>
+                        </div>
+                        <p class="text-[11px] text-zinc-500 leading-relaxed">
+                            Vinkki: Voit raahata kuvan suoraan kankaan päälle. Lähizoomissa kuva piirretään
+                            pikselitarkasti (<span class="font-mono">pixelated</span>).
+                        </p>
+                    </section>
+                </div>
+
+                <!-- Välilehti 3: JSON esikatselu -->
+                <div id="tabJson" class="tab-panel hidden flex flex-col h-full space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Reaaliaikainen JSON
+                        </h2>
+                        <div class="flex gap-1.5">
+                            <button id="btnCopyJsonSide"
+                                class="px-2 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-[11px] text-emerald-300">Kopioi</button>
+                            <button id="btnDownloadJsonSide"
+                                class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-[11px] text-white">Lataa</button>
+                        </div>
+                    </div>
+                    <textarea id="jsonPreview" readonly
+                        class="w-full flex-1 min-h-[360px] bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono text-[11px] text-emerald-300/90 leading-relaxed focus:outline-none resize-none"></textarea>
+                </div>
+
+            </div>
+        </aside>
+    </div>
+
+    <!-- Tuo JSON -modaali -->
+    <div id="importModal"
+        class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div
+            class="bg-panel border border-zinc-700 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="px-4 py-3 border-b border-panelBorder flex items-center justify-between">
+                <h3 class="font-semibold text-zinc-100">Tuo JSON-karttamääritys</h3>
+                <button id="btnCloseImport" class="text-zinc-400 hover:text-white p-1">✕</button>
+            </div>
+            <div class="p-4 space-y-3 overflow-y-auto">
+                <div class="flex items-center justify-between text-xs text-zinc-400">
+                    <span>Liitä JSON alle tai valitse tiedosto:</span>
+                    <label
+                        class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 cursor-pointer">
+                        Valitse .json-tiedosto
+                        <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden">
+                    </label>
+                </div>
+                <textarea id="importTextarea"
+                    placeholder='{"image": "test_map.png", "columns": 1, "rows": 2, "colliders": [...]}'
+                    class="w-full h-64 bg-zinc-950 border border-zinc-700 rounded-lg p-3 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500"></textarea>
+                <div id="importError"
+                    class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">
+                </div>
+            </div>
+            <div class="px-4 py-3 border-t border-panelBorder flex justify-end gap-2 bg-zinc-900/50">
+                <button id="btnCancelImport"
+                    class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 border border-zinc-700">Peruuta</button>
+                <button id="btnConfirmImport"
+                    class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-white">Tuo
+                    kartta</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const TILE_SIZE = 320;
+
+        // Käyttäjän esimerkkikartan oletus-JSON
+        const DEFAULT_MAP = {
+            image: "test_map.png",
+            columns: 1,
+            rows: 2,
+            colliders: [
+                { corners: [[-1000, 0], [5, 0], [5, 640], [-1000, 640]] },
+                { corners: [[315, 0], [1320, 0], [1320, 640], [315, 640]] },
+                { corners: [[0, -1000], [320, -1000], [320, 5], [0, 5]] },
+                { corners: [[0, 635], [320, 635], [320, 1640], [0, 1640]] }
+            ]
+        };
+
+        // Sovelluksen tila
+        const state = {
+            imageName: DEFAULT_MAP.image,
+            columns: DEFAULT_MAP.columns,
+            rows: DEFAULT_MAP.rows,
+            colliders: [], // { id, cx, cy, w, h, angle, visible }
+            selectedId: null,
+            nextId: 1,
+            tool: 'select', // 'select' | 'draw'
+            snapEnabled: true,
+            snapSize: 1,
+            showGrid: true,
+            bgOpacity: 0.85,
+            bgImage: null,
+            // Kamera
+            camX: 160,
+            camY: 320,
+            zoom: 0.5,
+            // Vuorovaikutus
+            mouseWorld: { x: 0, y: 0 },
+            mouseSnapped: { x: 0, y: 0 },
+            spaceDown: false,
+            drag: null, // aktiivinen raahaus
+            drawStart: null, // kahden klikkauksen piirto
+            // Undo/Redo
+            history: [],
+            historyIndex: -1,
+        };
+
+        // DOM-elementit
+        const canvas = document.getElementById('editorCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvasContainer');
+
+        const elCoords = document.getElementById('coordsBadge');
+        const elZoom = document.getElementById('zoomBadge');
+        const elToast = document.getElementById('toast');
+        const elColliderList = document.getElementById('colliderList');
+        const elColliderCount = document.getElementById('colliderCount');
+        const elJsonPreview = document.getElementById('jsonPreview');
+        const elMapSize = document.getElementById('mapSizeLabel');
+        const elImgStatus = document.getElementById('imgStatus');
+        const btnAutoTiles = document.getElementById('btnAutoTiles');
+
+        // Inspector
+        const elNoSel = document.getElementById('noSelectionMsg');
+        const elInspFields = document.getElementById('inspectorFields');
+        const elSelActions = document.getElementById('selectedActions');
+        const inpCx = document.getElementById('inpCx');
+        const inpCy = document.getElementById('inpCy');
+        const inpW = document.getElementById('inpW');
+        const inpH = document.getElementById('inpH');
+        const inpAngle = document.getElementById('inpAngle');
+        const elCornersPreview = document.getElementById('cornersPreview');
+
+        // Kartta-asetukset
+        const inpImageName = document.getElementById('inpImageName');
+        const inpCols = document.getElementById('inpCols');
+        const inpRows = document.getElementById('inpRows');
+        const inpOpacity = document.getElementById('inpOpacity');
+        const elOpacityVal = document.getElementById('opacityVal');
+
+        // --- Apufunktiot matematiikkaan & JSON-muunnokseen ---
+        function roundNum(n) {
+            const r = Math.round(n * 100) / 100;
+            return Object.is(r, -0) ? 0 : r;
+        }
+
+        function snapValue(v) {
+            if (!state.snapEnabled) return v;
+            const s = state.snapSize;
+            return Math.round(v / s) * s;
+        }
+
+        function rectToCorners(c) {
+            const hw = c.w / 2;
+            const hh = c.h / 2;
+            const cos = Math.cos(c.angle);
+            const sin = Math.sin(c.angle);
+            const local = [
+                [-hw, -hh],
+                [hw, -hh],
+                [hw, hh],
+                [-hw, hh],
+            ];
+            return local.map(([lx, ly]) => [
+                roundNum(c.cx + lx * cos - ly * sin),
+                roundNum(c.cy + lx * sin + ly * cos),
+            ]);
+        }
+
+        function cornersToRect(corners) {
+            if (!Array.isArray(corners) || corners.length !== 4) return null;
+            const p0 = corners[0], p1 = corners[1], p2 = corners[2];
+            const cx = (corners[0][0] + corners[1][0] + corners[2][0] + corners[3][0]) / 4;
+            const cy = (corners[0][1] + corners[1][1] + corners[2][1] + corners[3][1]) / 4;
+            const ax = p1[0] - p0[0], ay = p1[1] - p0[1];
+            const bx = p2[0] - p1[0], by = p2[1] - p1[1];
+            const w = Math.max(1, Math.hypot(ax, ay));
+            const h = Math.max(1, Math.hypot(bx, by));
+            const angle = Math.atan2(ay, ax);
+            return { cx, cy, w, h, angle };
+        }
+
+        function exportJsonObject() {
+            return {
+                image: state.imageName,
+                columns: state.columns,
+                rows: state.rows,
+                colliders: state.colliders.map(c => ({ corners: rectToCorners(c) }))
+            };
+        }
+
+        function worldToScreen(wx, wy) {
+            const dpr = window.devicePixelRatio || 1;
+            const w = canvas.width / dpr;
+            const h = canvas.height / dpr;
+            return {
+                x: (wx - state.camX) * state.zoom + w / 2,
+                y: (wy - state.camY) * state.zoom + h / 2,
+            };
+        }
+
+        function screenToWorld(sx, sy) {
+            const dpr = window.devicePixelRatio || 1;
+            const w = canvas.width / dpr;
+            const h = canvas.height / dpr;
+            return {
+                x: (sx - w / 2) / state.zoom + state.camX,
+                y: (sy - h / 2) / state.zoom + state.camY,
+            };
+        }
+
+        function worldToLocal(wx, wy, c) {
+            const dx = wx - c.cx;
+            const dy = wy - c.cy;
+            const cos = Math.cos(-c.angle);
+            const sin = Math.sin(-c.angle);
+            return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
+        }
+
+        function localToWorld(lx, ly, c) {
+            const cos = Math.cos(c.angle);
+            const sin = Math.sin(c.angle);
+            return {
+                x: c.cx + lx * cos - ly * sin,
+                y: c.cy + lx * sin + ly * cos,
+            };
+        }
+
+        function getSelected() {
+            return state.colliders.find(c => c.id === state.selectedId) || null;
+        }
+
+        // --- Historia (Undo / Redo) ---
+        function pushHistory() {
+            const snapshot = JSON.stringify({
+                imageName: state.imageName,
+                columns: state.columns,
+                rows: state.rows,
+                colliders: state.colliders,
+                selectedId: state.selectedId,
+            });
+            if (state.historyIndex >= 0 && state.history[state.historyIndex] === snapshot) return;
+            state.history = state.history.slice(0, state.historyIndex + 1);
+            state.history.push(snapshot);
+            if (state.history.length > 60) state.history.shift();
+            else state.historyIndex++;
+            updateUndoButtons();
+        }
+
+        function restoreHistory(idx) {
+            if (idx < 0 || idx >= state.history.length) return;
+            const data = JSON.parse(state.history[idx]);
+            state.imageName = data.imageName;
+            state.columns = data.columns;
+            state.rows = data.rows;
+            state.colliders = data.colliders;
+            state.selectedId = data.selectedId;
+            state.historyIndex = idx;
+            syncUI();
+            updateUndoButtons();
+            render();
+        }
+
+        function updateUndoButtons() {
+            document.getElementById('btnUndo').disabled = state.historyIndex <= 0;
+            document.getElementById('btnRedo').disabled = state.historyIndex >= state.history.length - 1;
+        }
+
+        // --- Ilmoitus ---
+        let toastTimer = null;
+        function showToast(msg) {
+            elToast.textContent = msg;
+            elToast.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => elToast.classList.add('opacity-0'), 1800);
+        }
+
+        // --- Kartan lataus ---
+        function loadMapObject(obj, recordHistory = true) {
+            if (!obj || typeof obj !== 'object') throw new Error('Virheellinen JSON-objekti');
+            state.imageName = typeof obj.image === 'string' ? obj.image : 'map.png';
+            state.columns = Math.max(1, parseInt(obj.columns, 10) || 1);
+            state.rows = Math.max(1, parseInt(obj.rows, 10) || 1);
+            state.colliders = [];
+            state.selectedId = null;
+
+            if (Array.isArray(obj.colliders)) {
+                for (const item of obj.colliders) {
+                    const rect = cornersToRect(item?.corners);
+                    if (rect) {
+                        state.colliders.push({ id: state.nextId++, ...rect, visible: true });
+                    }
+                }
+            }
+            if (recordHistory) pushHistory();
+            fitView();
+            syncUI();
+            render();
+        }
+
+        function fitView() {
+            const dpr = window.devicePixelRatio || 1;
+            const vw = canvas.width / dpr || container.clientWidth;
+            const vh = canvas.height / dpr || container.clientHeight;
+            const mapW = state.columns * TILE_SIZE;
+            const mapH = state.rows * TILE_SIZE;
+            state.camX = mapW / 2;
+            state.camY = mapH / 2;
+            const pad = 1.25;
+            state.zoom = Math.max(0.05, Math.min(vw / (mapW * pad), vh / (mapH * pad), 8));
+            elZoom.textContent = `${Math.round(state.zoom * 100)}%`;
+            render();
+        }
+
+        // --- Kuvan lataus ---
+        function handleImageFile(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    state.bgImage = img;
+                    state.imageName = file.name;
+                    state.columns = Math.max(1, Math.ceil(img.width / TILE_SIZE));
+                    state.rows = Math.max(1, Math.ceil(img.height / TILE_SIZE));
+                    elImgStatus.textContent = `${file.name} (${img.width}×${img.height})`;
+                    btnAutoTiles.disabled = false;
+                    pushHistory();
+                    fitView();
+                    syncUI();
+                    showToast(`Kuva ladattu: ${file.name}`);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // --- UI:n synkronointi ---
+        function syncUI() {
+            inpImageName.value = state.imageName;
+            inpCols.value = state.columns;
+            inpRows.value = state.rows;
+            elMapSize.textContent = `${state.columns * TILE_SIZE} × ${state.rows * TILE_SIZE} px`;
+            elColliderCount.textContent = state.colliders.length;
+
+            // JSON-esikatselu
+            elJsonPreview.value = JSON.stringify(exportJsonObject(), null, 2);
+
+            // Inspector
+            const sel = getSelected();
+            if (!sel) {
+                elNoSel.classList.remove('hidden');
+                elInspFields.classList.add('hidden');
+                elSelActions.classList.add('opacity-40', 'pointer-events-none');
+            } else {
+                elNoSel.classList.add('hidden');
+                elInspFields.classList.remove('hidden');
+                elSelActions.classList.remove('opacity-40', 'pointer-events-none');
+                if (document.activeElement !== inpCx) inpCx.value = roundNum(sel.cx);
+                if (document.activeElement !== inpCy) inpCy.value = roundNum(sel.cy);
+                if (document.activeElement !== inpW) inpW.value = roundNum(sel.w);
+                if (document.activeElement !== inpH) inpH.value = roundNum(sel.h);
+                if (document.activeElement !== inpAngle) inpAngle.value = roundNum((sel.angle * 180) / Math.PI);
+
+                const corners = rectToCorners(sel);
+                elCornersPreview.innerHTML = corners
+                    .map((pt, i) => `<div class="bg-zinc-950 border border-zinc-800/80 rounded px-1.5 py-0.5">${i}: [${pt[0]}, ${pt[1]}]</div>`)
+                    .join('');
+            }
+
+            // Collider-lista
+            elColliderList.innerHTML = '';
+            state.colliders.forEach((c, idx) => {
+                const isSel = c.id === state.selectedId;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition ${isSel
+                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-200'
+                        : 'bg-zinc-900/70 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                    }`;
+                row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-sm shrink-0 ${isSel ? 'bg-emerald-400' : 'bg-sky-400/80'}"></span>
+            <div class="truncate">
+              <div class="font-medium">Collider #${idx + 1}</div>
+              <div class="font-mono text-[10px] opacity-70">${roundNum(c.w)}×${roundNum(c.h)} (${roundNum(c.cx)}, ${roundNum(c.cy)})</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button data-act="vis" title="${c.visible ? 'Piilota' : 'Näytä'}" class="p-1 rounded hover:bg-zinc-800 ${c.visible ? 'text-zinc-400' : 'text-amber-400'}">
+              ${c.visible ? '👁' : '🚫'}
+            </button>
+            <button data-act="del" title="Poista" class="p-1 rounded hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300">✕</button>
+          </div>
+        `;
+                row.addEventListener('click', (e) => {
+                    const btn = e.target.closest('button');
+                    if (btn?.dataset.act === 'vis') {
+                        c.visible = !c.visible;
+                        syncUI();
+                        render();
+                        return;
+                    }
+                    if (btn?.dataset.act === 'del') {
+                        state.colliders = state.colliders.filter(x => x.id !== c.id);
+                        if (state.selectedId === c.id) state.selectedId = null;
+                        pushHistory();
+                        syncUI();
+                        render();
+                        return;
+                    }
+                    state.selectedId = c.id;
+                    syncUI();
+                    render();
+                });
+                elColliderList.appendChild(row);
+            });
+        }
+
+        // --- Kahvojen (handles) laskenta ---
+        function getHandlePositions(c) {
+            const hw = c.w / 2;
+            const hh = c.h / 2;
+            const rotDist = 26 / state.zoom;
+            return {
+                nw: localToWorld(-hw, -hh, c),
+                n: localToWorld(0, -hh, c),
+                ne: localToWorld(hw, -hh, c),
+                e: localToWorld(hw, 0, c),
+                se: localToWorld(hw, hh, c),
+                s: localToWorld(0, hh, c),
+                sw: localToWorld(-hw, hh, c),
+                w: localToWorld(-hw, 0, c),
+                rot: localToWorld(0, -hh - rotDist, c),
+            };
+        }
+
+        function hitTestHandle(sx, sy, c) {
+            const handles = getHandlePositions(c);
+            const radius = 9;
+            for (const [name, wp] of Object.entries(handles)) {
+                const sp = worldToScreen(wp.x, wp.y);
+                if (Math.hypot(sx - sp.x, sy - sp.y) <= radius) return name;
+            }
+            return null;
+        }
+
+        function hitTestCollider(wx, wy) {
+            for (let i = state.colliders.length - 1; i >= 0; i--) {
+                const c = state.colliders[i];
+                if (!c.visible) continue;
+                const l = worldToLocal(wx, wy, c);
+                if (Math.abs(l.x) <= c.w / 2 && Math.abs(l.y) <= c.h / 2) return c;
+            }
+            return null;
+        }
+
+        // --- Piirtorutiini (Canvas) ---
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            canvas.width = Math.max(1, Math.floor(w * dpr));
+            canvas.height = Math.max(1, Math.floor(h * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            render();
+        }
+
+        function render() {
+            const dpr = window.devicePixelRatio || 1;
+            const vw = canvas.width / dpr;
+            const vh = canvas.height / dpr;
+            const mapW = state.columns * TILE_SIZE;
+            const mapH = state.rows * TILE_SIZE;
+
+            ctx.clearRect(0, 0, vw, vh);
+            ctx.fillStyle = '#09090b';
+            ctx.fillRect(0, 0, vw, vh);
+
+            ctx.save();
+            ctx.translate(vw / 2, vh / 2);
+            ctx.scale(state.zoom, state.zoom);
+            ctx.translate(-state.camX, -state.camY);
+
+            // Kartan tausta-alue
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, mapW, mapH);
+
+            // Taustakuva
+            if (state.bgImage) {
+                ctx.save();
+                ctx.globalAlpha = state.bgOpacity;
+                ctx.imageSmoothingEnabled = state.zoom < 1.5;
+                ctx.drawImage(state.bgImage, 0, 0);
+                ctx.restore();
+            }
+
+            // Pikseliruudukko lähizoomissa
+            if (state.showGrid && state.zoom >= 6) {
+                const tl = screenToWorld(0, 0);
+                const br = screenToWorld(vw, vh);
+                const startX = Math.floor(tl.x);
+                const endX = Math.ceil(br.x);
+                const startY = Math.floor(tl.y);
+                const endY = Math.ceil(br.y);
+                ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+                ctx.lineWidth = 1 / state.zoom;
+                ctx.beginPath();
+                for (let x = startX; x <= endX; x++) {
+                    ctx.moveTo(x, startY);
+                    ctx.lineTo(x, endY);
+                }
+                for (let y = startY; y <= endY; y++) {
+                    ctx.moveTo(startX, y);
+                    ctx.lineTo(endX, y);
+                }
+                ctx.stroke();
+            }
+
+            // 320x320 Tiiliruudukko
+            if (state.showGrid) {
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+                ctx.lineWidth = 1 / state.zoom;
+                ctx.beginPath();
+                for (let c = 0; c <= state.columns; c++) {
+                    const x = c * TILE_SIZE;
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, mapH);
+                }
+                for (let r = 0; r <= state.rows; r++) {
+                    const y = r * TILE_SIZE;
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(mapW, y);
+                }
+                ctx.stroke();
+
+                // Kartan ulkoreuna
+                ctx.strokeStyle = 'rgba(244, 244, 245, 0.55)';
+                ctx.lineWidth = 2 / state.zoom;
+                ctx.strokeRect(0, 0, mapW, mapH);
+
+                // Origo-merkki (0,0)
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(0, 0, 4 / state.zoom, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Colliderit
+            state.colliders.forEach((c, idx) => {
+                if (!c.visible) return;
+                const isSel = c.id === state.selectedId;
+                ctx.save();
+                ctx.translate(c.cx, c.cy);
+                ctx.rotate(c.angle);
+
+                ctx.fillStyle = isSel ? 'rgba(16, 185, 129, 0.28)' : 'rgba(56, 189, 248, 0.20)';
+                ctx.strokeStyle = isSel ? '#34d399' : '#38bdf8';
+                ctx.lineWidth = (isSel ? 2.5 : 1.5) / state.zoom;
+                ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+                ctx.strokeRect(-c.w / 2, -c.h / 2, c.w, c.h);
+
+                // Numero keskelle jos mahtuu
+                const fontPx = Math.min(20 / state.zoom, Math.max(10 / state.zoom, Math.min(c.w, c.h) * 0.35));
+                if (Math.min(c.w, c.h) * state.zoom > 18) {
+                    ctx.fillStyle = isSel ? '#a7f3d0' : '#bae6fd';
+                    ctx.font = `600 ${fontPx}px Inter, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(`#${idx + 1}`, 0, 0);
+                }
+                ctx.restore();
+            });
+
+            // Piirrettävä suorakulmio (preview)
+            if (state.drag?.type === 'draw') {
+                const x = Math.min(state.drag.x0, state.drag.x1);
+                const y = Math.min(state.drag.y0, state.drag.y1);
+                const w = Math.abs(state.drag.x1 - state.drag.x0);
+                const h = Math.abs(state.drag.y1 - state.drag.y0);
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+                ctx.strokeStyle = '#34d399';
+                ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
+                ctx.lineWidth = 2 / state.zoom;
+                ctx.fillRect(x, y, w, h);
+                ctx.strokeRect(x, y, w, h);
+                ctx.setLineDash([]);
+            }
+
+            // Valitun colliderin kahvat
+            const sel = getSelected();
+            if (sel && sel.visible && state.tool === 'select') {
+                const handles = getHandlePositions(sel);
+                const topMid = handles.n;
+                const rot = handles.rot;
+
+                // Rotaatioviiva
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 1.5 / state.zoom;
+                ctx.beginPath();
+                ctx.moveTo(topMid.x, topMid.y);
+                ctx.lineTo(rot.x, rot.y);
+                ctx.stroke();
+
+                // Neliökahvat
+                const hs = 8 / state.zoom;
+                ctx.fillStyle = '#09090b';
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 2 / state.zoom;
+                for (const [name, p] of Object.entries(handles)) {
+                    if (name === 'rot') {
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 5 / state.zoom, 0, Math.PI * 2);
+                        ctx.fillStyle = '#34d399';
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.fillStyle = '#09090b';
+                    } else {
+                        ctx.fillRect(p.x - hs / 2, p.y - hs / 2, hs, hs);
+                        ctx.strokeRect(p.x - hs / 2, p.y - hs / 2, hs, hs);
+                    }
+                }
+            }
+
+            // Snap-kursori piirtotilassa
+            if (state.tool === 'draw') {
+                const sx = state.mouseSnapped.x;
+                const sy = state.mouseSnapped.y;
+                const r = 4 / state.zoom;
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 1.5 / state.zoom;
+                ctx.beginPath();
+                ctx.moveTo(sx - r * 2, sy);
+                ctx.lineTo(sx + r * 2, sy);
+                ctx.moveTo(sx, sy - r * 2);
+                ctx.lineTo(sx, sy + r * 2);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        // --- Hiiri- ja kosketustapahtumat ---
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left;
+            const sy = e.clientY - rect.top;
+            const w = screenToWorld(sx, sy);
+            const sw = { x: snapValue(w.x), y: snapValue(w.y) };
+
+            // Pannaus: keskinappi, oikea nappi tai Space
+            if (e.button === 1 || e.button === 2 || state.spaceDown) {
+                state.drag = { type: 'pan', sx, sy, camX: state.camX, camY: state.camY };
+                canvas.style.cursor = 'grabbing';
+                return;
+            }
+
+            if (e.button !== 0) return;
+
+            if (state.tool === 'draw') {
+                state.drag = { type: 'draw', x0: sw.x, y0: sw.y, x1: sw.x, y1: sw.y };
+                render();
+                return;
+            }
+
+            // Select-työkalu: ensin tarkista kahvat
+            const sel = getSelected();
+            if (sel && sel.visible) {
+                const handle = hitTestHandle(sx, sy, sel);
+                if (handle === 'rot') {
+                    state.drag = { type: 'rotate', id: sel.id };
+                    return;
+                }
+                if (handle) {
+                    state.drag = {
+                        type: 'resize',
+                        id: sel.id,
+                        handle,
+                        orig: { ...sel },
+                    };
+                    return;
+                }
+            }
+
+            // Valitse collider hiiren alta
+            const hit = hitTestCollider(w.x, w.y);
+            if (hit) {
+                state.selectedId = hit.id;
+                state.drag = {
+                    type: 'move',
+                    id: hit.id,
+                    startW: w,
+                    origCx: hit.cx,
+                    origCy: hit.cy,
+                };
+            } else {
+                state.selectedId = null;
+            }
+            syncUI();
+            render();
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left;
+            const sy = e.clientY - rect.top;
+            const w = screenToWorld(sx, sy);
+            state.mouseWorld = w;
+            state.mouseSnapped = { x: snapValue(w.x), y: snapValue(w.y) };
+
+            elCoords.innerHTML = `X: <span class="text-emerald-400">${roundNum(state.mouseSnapped.x)}</span> &nbsp; Y: <span class="text-emerald-400">${roundNum(state.mouseSnapped.y)}</span>`;
+
+            if (!state.drag) {
+                if (state.spaceDown) {
+                    canvas.style.cursor = 'grab';
+                } else if (state.tool === 'draw') {
+                    canvas.style.cursor = 'crosshair';
+                } else {
+                    const sel = getSelected();
+                    const h = sel && sel.visible ? hitTestHandle(sx, sy, sel) : null;
+                    if (h === 'rot') canvas.style.cursor = 'grab';
+                    else if (h) canvas.style.cursor = 'nwse-resize';
+                    else if (hitTestCollider(w.x, w.y)) canvas.style.cursor = 'move';
+                    else canvas.style.cursor = 'default';
+                }
+                if (state.tool === 'draw') render();
+                return;
+            }
+
+            if (state.drag.type === 'pan') {
+                state.camX = state.drag.camX - (sx - state.drag.sx) / state.zoom;
+                state.camY = state.drag.camY - (sy - state.drag.sy) / state.zoom;
+                render();
+                return;
+            }
+
+            if (state.drag.type === 'draw') {
+                state.drag.x1 = state.mouseSnapped.x;
+                state.drag.y1 = state.mouseSnapped.y;
+                render();
+                return;
+            }
+
+            const c = state.colliders.find(x => x.id === state.drag.id);
+            if (!c) return;
+
+            if (state.drag.type === 'move') {
+                const dx = w.x - state.drag.startW.x;
+                const dy = w.y - state.drag.startW.y;
+                c.cx = snapValue(state.drag.origCx + dx);
+                c.cy = snapValue(state.drag.origCy + dy);
+                syncUI();
+                render();
+                return;
+            }
+
+            if (state.drag.type === 'rotate') {
+                let ang = Math.atan2(w.y - c.cy, w.x - c.cx) + Math.PI / 2;
+                if (e.shiftKey) {
+                    const step = Math.PI / 12; // 15 asteen snappaus
+                    ang = Math.round(ang / step) * step;
+                }
+                c.angle = ang;
+                syncUI();
+                render();
+                return;
+            }
+
+            if (state.drag.type === 'resize') {
+                const orig = state.drag.orig;
+                const l = worldToLocal(w.x, w.y, orig);
+                let minX = -orig.w / 2, maxX = orig.w / 2;
+                let minY = -orig.h / 2, maxY = orig.h / 2;
+                const h = state.drag.handle;
+
+                if (h.includes('w')) minX = Math.min(maxX - 1, state.snapEnabled ? Math.round(l.x / state.snapSize) * state.snapSize : l.x);
+                if (h.includes('e')) maxX = Math.max(minX + 1, state.snapEnabled ? Math.round(l.x / state.snapSize) * state.snapSize : l.x);
+                if (h.includes('n')) minY = Math.min(maxY - 1, state.snapEnabled ? Math.round(l.y / state.snapSize) * state.snapSize : l.y);
+                if (h.includes('s')) maxY = Math.max(minY + 1, state.snapEnabled ? Math.round(l.y / state.snapSize) * state.snapSize : l.y);
+
+                const newW = Math.max(1, maxX - minX);
+                const newH = Math.max(1, maxY - minY);
+                const localCenter = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+                const wc = localToWorld(localCenter.x, localCenter.y, orig);
+
+                c.cx = wc.x;
+                c.cy = wc.y;
+                c.w = newW;
+                c.h = newH;
+                syncUI();
+                render();
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (!state.drag) return;
+            if (state.drag.type === 'draw') {
+                const x0 = state.drag.x0, y0 = state.drag.y0;
+                const x1 = state.drag.x1, y1 = state.drag.y1;
+                const w = Math.abs(x1 - x0);
+                const h = Math.abs(y1 - y0);
+                if (w >= 1 && h >= 1) {
+                    const nc = {
+                        id: state.nextId++,
+                        cx: (x0 + x1) / 2,
+                        cy: (y0 + y1) / 2,
+                        w,
+                        h,
+                        angle: 0,
+                        visible: true,
+                    };
+                    state.colliders.push(nc);
+                    state.selectedId = nc.id;
+                    pushHistory();
+                    syncUI();
+                }
+            } else if (state.drag.type !== 'pan') {
+                pushHistory();
+            }
+            state.drag = null;
+            canvas.style.cursor = state.spaceDown ? 'grab' : (state.tool === 'draw' ? 'crosshair' : 'default');
+            render();
+        });
+
+        // Zoomaus hiiren rullalla kohdistettuna kursoriin
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left;
+            const sy = e.clientY - rect.top;
+            const before = screenToWorld(sx, sy);
+
+            const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+            state.zoom = Math.max(0.05, Math.min(32, state.zoom * factor));
+
+            const after = screenToWorld(sx, sy);
+            state.camX += before.x - after.x;
+            state.camY += before.y - after.y;
+
+            elZoom.textContent = `${Math.round(state.zoom * 100)}%`;
+            render();
+        }, { passive: false });
+
+        // --- Drag & drop tiedostoille ---
+        const dropOverlay = document.getElementById('dropOverlay');
+        window.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropOverlay.classList.remove('hidden');
+        });
+        window.addEventListener('dragleave', (e) => {
+            if (e.relatedTarget === null) dropOverlay.classList.add('hidden');
+        });
+        window.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropOverlay.classList.add('hidden');
+            const file = e.dataTransfer?.files?.[0];
+            if (!file) return;
+            if (file.type.startsWith('image/')) {
+                handleImageFile(file);
+            } else if (file.name.endsWith('.json') || file.type === 'application/json') {
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    try {
+                        loadMapObject(JSON.parse(ev.target.result));
+                        showToast(`JSON ladattu: ${file.name}`);
+                    } catch (err) {
+                        showToast(`Virhe: ${err.message}`);
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        // --- Työkalut & nappien kuuntelijat ---
+        function setTool(t) {
+            state.tool = t;
+            const btnSel = document.getElementById('toolSelect');
+            const btnDraw = document.getElementById('toolDraw');
+            if (t === 'select') {
+                btnSel.className = 'px-2.5 py-1 rounded-md flex items-center gap-1.5 text-xs font-medium transition bg-emerald-600 text-white';
+                btnDraw.className = 'px-2.5 py-1 rounded-md flex items-center gap-1.5 text-xs font-medium transition text-zinc-300 hover:bg-zinc-800';
+            } else {
+                btnDraw.className = 'px-2.5 py-1 rounded-md flex items-center gap-1.5 text-xs font-medium transition bg-emerald-600 text-white';
+                btnSel.className = 'px-2.5 py-1 rounded-md flex items-center gap-1.5 text-xs font-medium transition text-zinc-300 hover:bg-zinc-800';
+            }
+            render();
+        }
+
+        document.getElementById('toolSelect').addEventListener('click', () => setTool('select'));
+        document.getElementById('toolDraw').addEventListener('click', () => setTool('draw'));
+        document.getElementById('btnUndo').addEventListener('click', () => restoreHistory(state.historyIndex - 1));
+        document.getElementById('btnRedo').addEventListener('click', () => restoreHistory(state.historyIndex + 1));
+        document.getElementById('btnFitView').addEventListener('click', fitView);
+
+        document.getElementById('snapEnabled').addEventListener('change', (e) => {
+            state.snapEnabled = e.target.checked;
+            render();
+        });
+        document.getElementById('snapSize').addEventListener('change', (e) => {
+            state.snapSize = Number(e.target.value) || 1;
+            render();
+        });
+        document.getElementById('showGrid').addEventListener('change', (e) => {
+            state.showGrid = e.target.checked;
+            render();
+        });
+
+        document.getElementById('imageInput').addEventListener('change', (e) => {
+            handleImageFile(e.target.files?.[0]);
+            e.target.value = '';
+        });
+
+        btnAutoTiles.addEventListener('click', () => {
+            if (!state.bgImage) return;
+            state.columns = Math.max(1, Math.ceil(state.bgImage.width / TILE_SIZE));
+            state.rows = Math.max(1, Math.ceil(state.bgImage.height / TILE_SIZE));
+            pushHistory();
+            syncUI();
+            fitView();
+        });
+
+        // Välilehdet
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.className = 'tab-btn flex-1 py-2.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200';
+                });
+                btn.className = 'tab-btn flex-1 py-2.5 border-b-2 border-emerald-500 text-emerald-400';
+                document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+                document.getElementById(btn.dataset.tab).classList.remove('hidden');
+            });
+        });
+
+        // Inspector syötteet
+        [inpCx, inpCy, inpW, inpH, inpAngle].forEach(inp => {
+            inp.addEventListener('input', () => {
+                const sel = getSelected();
+                if (!sel) return;
+                const cx = parseFloat(inpCx.value);
+                const cy = parseFloat(inpCy.value);
+                const w = parseFloat(inpW.value);
+                const h = parseFloat(inpH.value);
+                const ang = parseFloat(inpAngle.value);
+                if (Number.isFinite(cx)) sel.cx = cx;
+                if (Number.isFinite(cy)) sel.cy = cy;
+                if (Number.isFinite(w) && w >= 1) sel.w = w;
+                if (Number.isFinite(h) && h >= 1) sel.h = h;
+                if (Number.isFinite(ang)) sel.angle = (ang * Math.PI) / 180;
+                syncUI();
+                render();
+            });
+            inp.addEventListener('change', () => pushHistory());
+        });
+
+        document.getElementById('btnResetAngle').addEventListener('click', () => {
+            const sel = getSelected();
+            if (!sel) return;
+            sel.angle = 0;
+            pushHistory();
+            syncUI();
+            render();
+        });
+
+        document.getElementById('btnDuplicate').addEventListener('click', () => {
+            const sel = getSelected();
+            if (!sel) return;
+            const copy = { ...sel, id: state.nextId++, cx: sel.cx + 16, cy: sel.cy + 16 };
+            state.colliders.push(copy);
+            state.selectedId = copy.id;
+            pushHistory();
+            syncUI();
+            render();
+        });
+
+        function deleteSelected() {
+            if (!state.selectedId) return;
+            state.colliders = state.colliders.filter(c => c.id !== state.selectedId);
+            state.selectedId = null;
+            pushHistory();
+            syncUI();
+            render();
+        }
+        document.getElementById('btnDelete').addEventListener('click', deleteSelected);
+
+        document.getElementById('btnAddQuick').addEventListener('click', () => {
+            const nc = {
+                id: state.nextId++,
+                cx: snapValue(state.camX),
+                cy: snapValue(state.camY),
+                w: 64,
+                h: 64,
+                angle: 0,
+                visible: true,
+            };
+            state.colliders.push(nc);
+            state.selectedId = nc.id;
+            pushHistory();
+            syncUI();
+            render();
+        });
+
+        // Kartta-asetukset
+        inpImageName.addEventListener('input', () => {
+            state.imageName = inpImageName.value;
+            elJsonPreview.value = JSON.stringify(exportJsonObject(), null, 2);
+        });
+        inpCols.addEventListener('input', () => {
+            state.columns = Math.max(1, parseInt(inpCols.value, 10) || 1);
+            syncUI();
+            render();
+        });
+        inpRows.addEventListener('input', () => {
+            state.rows = Math.max(1, parseInt(inpRows.value, 10) || 1);
+            syncUI();
+            render();
+        });
+        inpOpacity.addEventListener('input', () => {
+            const v = Number(inpOpacity.value);
+            state.bgOpacity = v / 100;
+            elOpacityVal.textContent = `${v}%`;
+            render();
+        });
+
+        // JSON Kopioi & Lataa
+        function copyJson() {
+            const text = JSON.stringify(exportJsonObject(), null, 2);
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showToast('JSON kopioitu leikepöydälle!');
+        }
+
+        function downloadJson() {
+            const text = JSON.stringify(exportJsonObject(), null, 2);
+            const blob = new Blob([text], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const base = (state.imageName || 'map').replace(/\.[^.]+$/, '');
+            a.download = `${base}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`Tallennettu: ${base}.json`);
+        }
+
+        document.getElementById('btnCopyJson').addEventListener('click', copyJson);
+        document.getElementById('btnCopyJsonSide').addEventListener('click', copyJson);
+        document.getElementById('btnDownloadJson').addEventListener('click', downloadJson);
+        document.getElementById('btnDownloadJsonSide').addEventListener('click', downloadJson);
+
+        // Tuo JSON -modaali
+        const importModal = document.getElementById('importModal');
+        const importTextarea = document.getElementById('importTextarea');
+        const importError = document.getElementById('importError');
+
+        document.getElementById('btnOpenImport').addEventListener('click', () => {
+            importError.classList.add('hidden');
+            importTextarea.value = JSON.stringify(exportJsonObject(), null, 2);
+            importModal.classList.remove('hidden');
+        });
+        const closeImport = () => importModal.classList.add('hidden');
+        document.getElementById('btnCloseImport').addEventListener('click', closeImport);
+        document.getElementById('btnCancelImport').addEventListener('click', closeImport);
+
+        document.getElementById('jsonFileInput').addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => { importTextarea.value = ev.target.result; };
+            reader.readAsText(file);
+        });
+
+        document.getElementById('btnConfirmImport').addEventListener('click', () => {
+            try {
+                const obj = JSON.parse(importTextarea.value);
+                loadMapObject(obj);
+                closeImport();
+                showToast('JSON tuotu onnistuneesti!');
+            } catch (err) {
+                importError.textContent = `Virheellinen JSON: ${err.message}`;
+                importError.classList.remove('hidden');
+            }
+        });
+
+        // Pikanäppäimet
+        window.addEventListener('keydown', (e) => {
+            const tag = document.activeElement?.tagName;
+            const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+            if (e.code === 'Space' && !inInput) {
+                e.preventDefault();
+                state.spaceDown = true;
+                canvas.style.cursor = 'grab';
+                return;
+            }
+
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                restoreHistory(e.shiftKey ? state.historyIndex + 1 : state.historyIndex - 1);
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                e.preventDefault();
+                restoreHistory(state.historyIndex + 1);
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+                e.preventDefault();
+                fitView();
+                return;
+            }
+
+            if (inInput) return;
+
+            const k = e.key.toLowerCase();
+            if (k === 'v') setTool('select');
+            else if (k === 'r') setTool('draw');
+            else if (k === 'g') {
+                state.snapEnabled = !state.snapEnabled;
+                document.getElementById('snapEnabled').checked = state.snapEnabled;
+                showToast(`Snappaus: ${state.snapEnabled ? 'Päällä' : 'Pois'}`);
+            } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                deleteSelected();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                state.spaceDown = false;
+                canvas.style.cursor = state.tool === 'draw' ? 'crosshair' : 'default';
+            }
+        });
+
+        // Käynnistys
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            loadMapObject(DEFAULT_MAP, true);
+        });
+    </script>
+</body>
+
+</html>

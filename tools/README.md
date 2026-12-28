@@ -1,0 +1,1 @@
+This directory is for vibe coded dev tools. Not to be included with binary.
