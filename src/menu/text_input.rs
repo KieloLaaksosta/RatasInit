@@ -33,7 +33,7 @@ impl TextInput {
 
     pub fn accepts_char(ch: char) -> bool {
         println!("{}", ch);
-        ch.is_alphanumeric() || matches!(ch, 'ä' | 'ö' | 'Ä' | 'Ö' | '-')
+        ch.is_ascii_alphanumeric() || matches!(ch, 'ä' | 'ö' | 'Ä' | 'Ö' | '-')
     }
 }
 
