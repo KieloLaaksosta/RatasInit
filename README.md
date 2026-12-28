@@ -41,3 +41,4 @@ cargo run
 | S | Kiihdytä taaksepäin |
 | A / D | Käänny |
 | Vasen Shift | Ammu |
+| Välilyönti | Ammu g0 |
